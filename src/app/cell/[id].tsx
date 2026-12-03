@@ -81,7 +81,7 @@ export default function CellDetailsScreen() {
       {state === 'loading' ? (
         <LoadingState label="Loading cell..." />
       ) : state === 'not_found' ? (
-        <MessageState icon="search-off" title="Cell not found" message="It may have been deleted." actionLabel="Back to All Cells" onAction={() => router.back()} />
+        <MessageState icon="search-off" title="Cell not found" message="It may have been deleted." actionLabel="Back" onAction={() => router.back()} />
       ) : state === 'error' || !cell ? (
         <MessageState tone="danger" icon="cloud-off" title="Could not load this cell" message={error ?? undefined} actionLabel="Retry" onAction={retry} />
       ) : (

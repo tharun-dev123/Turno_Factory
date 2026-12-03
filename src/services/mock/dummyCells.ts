@@ -1,9 +1,10 @@
+import { BATCH_CAPACITY, makeBatchId } from '@/models/batch';
 import type { CellRecord, Manufacturer, QcStatus, VisualInspectionStatus } from '@/models/cell';
 
 /**
  * TEMPORARY dummy data for UI development. Deleted in Phase 2.
  *
- * ~20 realistic cells: complete records, records with missing measurements, and a mix of QC /
+ * ~20 realistic cells (plus generated cells in 6 batches, some full and some partly filled): complete records, records with missing measurements, and a mix of QC /
  * inspection statuses. The first 8 barcodes come from the factory's sample Excel; the rest follow the
  * same visual style but are invented. None of this confirms the real QR payload format.
  */
@@ -30,6 +31,8 @@ interface Seed {
   remarks?: string;
   /** true -> entered manually (no raw payload) */
   manual?: boolean;
+  /** Batch sequence number. Defaults to Batch 001 for the first 14 sample seeds and Batch 002 for the rest. */
+  batch?: number;
 }
 
 const SEEDS: Seed[] = [
@@ -60,9 +63,84 @@ const SEEDS: Seed[] = [
   { barcode: '02KCBE516100CHG702023970', hoursAgo: 0.25, qc: 'pending' },
 ];
 
+/** Cells per batch in the full demo seed (Batch 001 first): two full batches, then partly filled ones. */
+const DEMO_BATCH_SIZES = [120, 120, 90, 60, 45, 25] as const;
+
+/** Small seeded random generator: "random" looking data that is the same on every run. */
+function mulberry32(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Fills each batch up to its size in DEMO_BATCH_SIZES with generated cells. Batches 001 and 002 already hold the
+ * sample cells above, so they only get the remainder. Values are random-looking but fixed (seeded generator).
+ */
+function buildExtraSeeds(): Seed[] {
+  const rand = mulberry32(20240607);
+  const between = (min: number, max: number, digits: number) => Number((min + rand() * (max - min)).toFixed(digits));
+  const pick = <T,>(items: readonly T[]): T => items[Math.floor(rand() * items.length)];
+
+  const existing = new Map<number, number>();
+  SEEDS.forEach((_, index) => {
+    const batch = index < 14 ? 1 : 2;
+    existing.set(batch, (existing.get(batch) ?? 0) + 1);
+  });
+
+  const seeds: Seed[] = [];
+  let n = 0;
+  for (let batch = 1; batch <= DEMO_BATCH_SIZES.length; batch += 1) {
+    const missing = DEMO_BATCH_SIZES[batch - 1] - (existing.get(batch) ?? 0);
+    for (let i = 0; i < missing; i += 1, n += 1) {
+      const roll = rand();
+      const visual: VisualInspectionStatus = roll < 0.72 ? 'Good' : roll < 0.88 ? 'Under Review' : roll < 0.96 ? 'Damaged' : 'Rejected';
+      const measured = rand() < 0.9; // some cells have no measurements yet
+      seeds.push({
+        barcode: `02KCBE516100CHG70${String(400000 + n * 7 + Math.floor(rand() * 7)).padStart(7, '0')}`,
+        hoursAgo: between(60, 600, 1),
+        batch,
+        local: rand() < 0.85 ? `L${batch}-CELL-${String(i + 1 + (existing.get(batch) ?? 0)).padStart(3, '0')}` : null,
+        weight: measured ? between(3095, 3130, 1) : null,
+        voltage: measured ? between(3.25, 3.3, 3) : null,
+        acir: measured ? between(0.32, 0.5, 2) : null,
+        capacity: measured ? between(48.5, 50.6, 1) : null,
+        dcir20: measured ? between(0.65, 0.78, 2) : null,
+        dcir50: measured ? between(0.62, 0.75, 2) : null,
+        dcir90: measured ? between(0.6, 0.72, 2) : null,
+        qc: visual === 'Good' ? 'passed' : visual === 'Under Review' ? 'pending' : 'failed',
+        visual,
+        // One manufacturer per generated batch: odd batches GREAT POWER 100, even batches EVE 230.
+        maker: batch % 2 === 1 ? 'GREAT POWER 100' : 'EVE 230',
+        remarks: visual === 'Damaged' ? pick(['Scratch on the can.', 'Dent near the terminal.']) : visual === 'Rejected' ? pick(['Electrolyte residue on the cover.', 'Swollen can.']) : undefined,
+      });
+    }
+  }
+  return seeds;
+}
+
+/**
+ * Once a batch is complete (BATCH_CAPACITY cells) its cells have been reviewed, so none of them is still Under
+ * Review: those become Good (and QC passed). Only batches that are still filling keep Under Review cells.
+ */
+function withCompletedBatchesReviewed(seeds: Seed[]): Seed[] {
+  const batchOf = (seed: Seed, index: number) => seed.batch ?? (index < 14 ? 1 : 2);
+  const counts = new Map<number, number>();
+  seeds.forEach((seed, index) => counts.set(batchOf(seed, index), (counts.get(batchOf(seed, index)) ?? 0) + 1));
+  return seeds.map((seed, index) => {
+    const complete = (counts.get(batchOf(seed, index)) ?? 0) >= BATCH_CAPACITY;
+    if (!complete || (seed.visual ?? 'Under Review') !== 'Under Review') return seed;
+    return { ...seed, visual: 'Good', qc: 'passed' };
+  });
+}
+
 /** Build the dummy records relative to `now` so "added today" statistics stay realistic. */
-export function buildDummyCells(now: Date = new Date()): CellRecord[] {
-  return SEEDS.map((seed, index): CellRecord => {
+export function buildDummyCells(now: Date = new Date(), includeExtraBatches = true): CellRecord[] {
+  return withCompletedBatchesReviewed(includeExtraBatches ? [...SEEDS, ...buildExtraSeeds()] : SEEDS).map((seed, index): CellRecord => {
     const scannedAt = new Date(now.getTime() - seed.hoursAgo * 3_600_000).toISOString();
     const serialNumber = index + 1;
     return {
@@ -70,6 +148,7 @@ export function buildDummyCells(now: Date = new Date()): CellRecord[] {
       serialNumber,
       batteryBarcode: seed.barcode,
       rawPayload: seed.manual ? null : seed.barcode,
+      batchId: makeBatchId(seed.batch ?? (index < 14 ? 1 : 2)),
       validationMode: 'development',
       cellLocalNumber: seed.local ?? null,
       cellWeightG: seed.weight ?? null,

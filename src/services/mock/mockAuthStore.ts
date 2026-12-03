@@ -5,7 +5,7 @@ import { AuthError } from '../errors';
 import { mockDelay } from './mockConfig';
 
 /**
- * TEMPORARY mock authentication. Deleted in Phase 2 (the Apps Script backend will validate the
+ * TEMPORARY mock authentication. Deleted in Phase 2 (the backend will validate the
  * shared factory credentials instead). These placeholder credentials exist ONLY for UI development.
  */
 const MOCK_CREDENTIALS = {

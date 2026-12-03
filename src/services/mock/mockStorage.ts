@@ -5,8 +5,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  * Keys are versioned so the stored shape can change during development.
  */
 const KEYS = {
-  cells: 'turno.mock.cells.v1',
-  serialCounter: 'turno.mock.serialCounter.v1',
+  cells: 'turno.mock.cells.v5',
+  serialCounter: 'turno.mock.serialCounter.v5',
 } as const;
 
 export async function readCells<T>(): Promise<T[] | null> {

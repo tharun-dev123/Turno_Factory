@@ -2,7 +2,7 @@ import type { CellRecord, CreateCellInput, UpdateCellInput } from '@/models/cell
 
 /**
  * Data-source contracts. `cellService` and `authService` depend only on these interfaces.
- * Phase 1 implements them with local mock storage; Phase 2 will implement them against Google Apps Script.
+ * Phase 1 implements them with local mock storage; the live implementation will target the Python backend.
  */
 
 export interface CellRepository {

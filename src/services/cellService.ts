@@ -1,4 +1,5 @@
 import { appConfig } from '@/config/appConfig';
+import { BATCH_CAPACITY, batchSequence, formatBatchName, UNASSIGNED_BATCH_ID, type BatchSummary } from '@/models/batch';
 import type {
   CellRecord,
   CellStats,
@@ -193,6 +194,59 @@ export async function getStats(): Promise<CellStats> {
 export async function getCellsOverview(query: string): Promise<{ cells: CellRecord[]; stats: CellStats }> {
   const all = await listCells();
   return { cells: filterCells(all, query), stats: computeStats(all) };
+}
+
+export interface BatchStats {
+  totalBatches: number;
+  /** Cells registered across all batches */
+  totalCells: number;
+  /** Cells all batches can hold: batches x BATCH_CAPACITY (6 batches = 720) */
+  totalCapacity: number;
+}
+
+/** Groups cells by batch. Newest batch first; cells without a batch are listed last as "Unassigned". Pure and synchronous. */
+export function summarizeBatches(cells: CellRecord[]): BatchSummary[] {
+  const groups = new Map<string, BatchSummary>();
+  for (const cell of cells) {
+    const id = cell.batchId ?? UNASSIGNED_BATCH_ID;
+    const group = groups.get(id) ?? { id, name: formatBatchName(id), cellCount: 0, capacity: BATCH_CAPACITY, lastUpdatedAt: cell.updatedAt, manufacturers: [] };
+    group.cellCount += 1;
+    if (cell.manufacturer !== null && !group.manufacturers.includes(cell.manufacturer)) group.manufacturers.push(cell.manufacturer);
+    if (cell.updatedAt > group.lastUpdatedAt) group.lastUpdatedAt = cell.updatedAt;
+    groups.set(id, group);
+  }
+  const rank = (id: string) => (id === UNASSIGNED_BATCH_ID ? -1 : (batchSequence(id) ?? 0));
+  return [...groups.values()].sort((a, b) => rank(b.id) - rank(a.id));
+}
+
+/**
+ * Narrows the batch list by a search on the batch id and by manufacturer (a batch matches when at least one of its
+ * cells is from that manufacturer). Both must match. The search accepts `001`, `1`, `batch 1` or `batch-001`.
+ * Pure and synchronous.
+ */
+export function filterBatches(batches: BatchSummary[], query: string, manufacturer: Manufacturer | null): BatchSummary[] {
+  const needle = query.trim().toLowerCase().replace(/^batch[\s-]*/, '');
+  const digits = /^\d+$/.test(needle) ? Number(needle) : null;
+  if (needle === '' && manufacturer === null) return batches;
+  return batches.filter((batch) => {
+    if (manufacturer !== null && !batch.manufacturers.includes(manufacturer)) return false;
+    if (needle === '') return true;
+    const sequence = batchSequence(batch.id);
+    if (digits !== null && sequence !== null) return sequence === digits || String(sequence).padStart(3, '0').includes(needle);
+    return batch.id.toLowerCase().includes(needle) || batch.name.toLowerCase().includes(needle);
+  });
+}
+
+/** Cells that belong to one batch (`unassigned` matches cells without a batch). Pure and synchronous. */
+export function cellsInBatch(cells: CellRecord[], batchId: string): CellRecord[] {
+  return cells.filter((cell) => (cell.batchId ?? UNASSIGNED_BATCH_ID) === batchId);
+}
+
+/** All batches plus totals from ONE read of the data source. */
+export async function getBatchesOverview(): Promise<{ batches: BatchSummary[]; stats: BatchStats }> {
+  const all = await listCells();
+  const batches = summarizeBatches(all);
+  return { batches, stats: { totalBatches: batches.length, totalCells: all.length, totalCapacity: batches.length * BATCH_CAPACITY } };
 }
 
 /** Most recently registered cell, or null when there are none. */

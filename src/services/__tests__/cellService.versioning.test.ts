@@ -41,8 +41,8 @@ describe('cellService versioning (mock data source)', () => {
 
   it('adds version 1 to records saved before versioning existed', async () => {
     const legacy = { id: 'legacy-1', serialNumber: 1, batteryBarcode: 'OLD-1', rawPayload: 'OLD-1', validationMode: 'development' };
-    await AsyncStorage.setItem('turno.mock.cells.v1', JSON.stringify([legacy]));
-    await AsyncStorage.setItem('turno.mock.serialCounter.v1', '1');
+    await AsyncStorage.setItem('turno.mock.cells.v5', JSON.stringify([legacy]));
+    await AsyncStorage.setItem('turno.mock.serialCounter.v5', '1');
     const fresh = loadService();
     expect((await fresh.getCell('legacy-1')).version).toBe(1);
   });

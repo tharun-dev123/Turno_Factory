@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
 
-import type { CellRecord, EditableFieldKey, Manufacturer, ScanSource, VisualInspectionStatus } from '@/models/cell';
+import type { CellRecord, EditableFieldKey, ScanSource, VisualInspectionStatus } from '@/models/cell';
 import { updateCell, type UpdateCellRequest } from '@/services/cellService';
 import { getErrorMessage, ValidationError } from '@/services/errors';
-import { FIELD_LABELS, formatNumberInput, NUMERIC_FIELDS, parseNumberInput } from '@/utils/validators';
+import { FIELD_LABELS, formatNumberInput, parseNumberInput } from '@/utils/validators';
 
 /** Form values: numbers are edited as text so partial input like "3." is possible. */
 export interface CellFormValues {
@@ -12,12 +12,8 @@ export interface CellFormValues {
   cellVoltageV: string;
   acirMohm: string;
   dischargeCapacity05CAh: string;
-  dcir20Mohm: string;
-  dcir50Mohm: string;
-  dcir90Mohm: string;
   visualInspectionStatus: VisualInspectionStatus;
   remarks: string;
-  manufacturer: Manufacturer | null;
 }
 
 export interface PendingBarcode {
@@ -33,16 +29,15 @@ function toFormValues(cell: CellRecord): CellFormValues {
     cellVoltageV: formatNumberInput(cell.cellVoltageV),
     acirMohm: formatNumberInput(cell.acirMohm),
     dischargeCapacity05CAh: formatNumberInput(cell.dischargeCapacity05CAh),
-    dcir20Mohm: formatNumberInput(cell.dcir20Mohm),
-    dcir50Mohm: formatNumberInput(cell.dcir50Mohm),
-    dcir90Mohm: formatNumberInput(cell.dcir90Mohm),
     visualInspectionStatus: cell.visualInspectionStatus,
     remarks: cell.remarks ?? '',
-    manufacturer: cell.manufacturer,
   };
 }
 
 const normalizeForCompare = (values: CellFormValues) => JSON.stringify({ ...values, cellLocalNumber: values.cellLocalNumber.trim(), remarks: values.remarks.trim() });
+
+/** Numeric fields shown on the Edit Cell screen. Fields not listed here are left unchanged on save. */
+const EDIT_NUMERIC_FIELDS: readonly EditableFieldKey[] = ['cellWeightG', 'cellVoltageV', 'acirMohm', 'dischargeCapacity05CAh'];
 
 /** State + save logic for the Edit Cell screen. Saves only through cellService. */
 export function useCellForm(cell: CellRecord) {
@@ -74,11 +69,10 @@ export function useCellForm(cell: CellRecord) {
       cellLocalNumber: values.cellLocalNumber,
       visualInspectionStatus: values.visualInspectionStatus,
       remarks: values.remarks,
-      manufacturer: values.manufacturer,
       // Reject the save (instead of overwriting) if someone else changed this cell after it was loaded.
       expectedVersion: cell.version,
     };
-    for (const key of NUMERIC_FIELDS) {
+    for (const key of EDIT_NUMERIC_FIELDS) {
       const parsed = parseNumberInput(values[key as keyof CellFormValues] as string);
       if (parsed !== null && Number.isNaN(parsed)) {
         nextErrors[key] = `${FIELD_LABELS[key as EditableFieldKey]} must be a number.`;

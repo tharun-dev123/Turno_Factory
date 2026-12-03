@@ -8,9 +8,10 @@ export interface SearchBarProps {
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
+  accessibilityLabel?: string;
 }
 
-export function SearchBar({ value, onChangeText, placeholder = 'Search by Cell ID or Serial Number...' }: SearchBarProps) {
+export function SearchBar({ value, onChangeText, placeholder = 'Search by Cell ID or Serial Number...', accessibilityLabel = 'Search cells' }: SearchBarProps) {
   return (
     <View
       style={[
@@ -34,7 +35,7 @@ export function SearchBar({ value, onChangeText, placeholder = 'Search by Cell I
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={colors.slate400}
-        accessibilityLabel="Search cells"
+        accessibilityLabel={accessibilityLabel}
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"

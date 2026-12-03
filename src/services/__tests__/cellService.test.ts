@@ -70,6 +70,89 @@ describe('cellService (mock data source)', () => {
     });
   });
 
+  describe('batches', () => {
+    it('groups the seeded cells into batches, newest batch first', async () => {
+      const batches = svc.summarizeBatches(await svc.listCells());
+      expect(batches.map((b) => [b.id, b.cellCount])).toEqual([
+        ['batch-002', 6],
+        ['batch-001', 14],
+      ]);
+      expect(batches[0].name).toBe('Batch 002');
+    });
+
+    it('the full demo seed has 6 batches, two full and four partly filled, with unique barcodes', async () => {
+      const previous = process.env.EXPO_PUBLIC_MOCK_SEED;
+      process.env.EXPO_PUBLIC_MOCK_SEED = 'full';
+      try {
+        const full = loadService();
+        const cells = await full.listCells();
+        const batches = full.summarizeBatches(cells);
+        expect(cells).toHaveLength(460);
+        expect((await full.getBatchesOverview()).stats).toEqual({ totalBatches: 6, totalCells: 460, totalCapacity: 720 });
+        expect(batches.map((b) => [b.id, b.cellCount])).toEqual([
+          ['batch-006', 25],
+          ['batch-005', 45],
+          ['batch-004', 60],
+          ['batch-003', 90],
+          ['batch-002', 120],
+          ['batch-001', 120],
+        ]);
+        expect(new Set(cells.map((c) => c.batteryBarcode)).size).toBe(cells.length);
+        expect(cells.every((c) => !['Damaged', 'Rejected'].includes(c.visualInspectionStatus) || (c.remarks ?? '') !== '')).toBe(true);
+        // Complete batches (001, 002) have no cell left Under Review; batches still filling do.
+        const complete = new Set(batches.filter((b) => b.cellCount >= b.capacity).map((b) => b.id));
+        expect(complete).toEqual(new Set(['batch-001', 'batch-002']));
+        expect(cells.filter((c) => complete.has(c.batchId ?? '')).some((c) => c.visualInspectionStatus === 'Under Review')).toBe(false);
+        expect(cells.filter((c) => !complete.has(c.batchId ?? '')).some((c) => c.visualInspectionStatus === 'Under Review')).toBe(true);
+        // The newest batch still has room, so the next scan goes into it.
+        const created = await full.createCell({ rawPayload: '02KCBE516100CHG702099001', source: 'scan' });
+        expect(created.batchId).toBe('batch-006');
+      } finally {
+        process.env.EXPO_PUBLIC_MOCK_SEED = previous;
+      }
+    });
+
+    it('searches batches by id and filters them by manufacturer', async () => {
+      const batches = svc.summarizeBatches(await svc.listCells());
+      const ids = (list: { id: string }[]) => list.map((b) => b.id);
+      expect(svc.filterBatches(batches, '', null)).toBe(batches);
+      for (const query of ['2', '002', 'batch 2', 'Batch-002', ' BATCH 002 ']) expect(ids(svc.filterBatches(batches, query, null))).toEqual(['batch-002']);
+      expect(svc.filterBatches(batches, '999', null)).toEqual([]);
+      // Batch 001 holds sample cells from both manufacturers; Batch 002 has none set.
+      expect(ids(svc.filterBatches(batches, '', 'EVE 230'))).toEqual(['batch-001']);
+      expect(ids(svc.filterBatches(batches, '', 'GREAT POWER 100'))).toEqual(['batch-001']);
+      expect(svc.filterBatches(batches, '002', 'EVE 230')).toEqual([]); // both must match
+    });
+
+    it('in the full demo seed each generated batch has one manufacturer', async () => {
+      const previous = process.env.EXPO_PUBLIC_MOCK_SEED;
+      process.env.EXPO_PUBLIC_MOCK_SEED = 'full';
+      try {
+        const full = loadService();
+        const batches = full.summarizeBatches(await full.listCells());
+        const byId = Object.fromEntries(batches.map((b) => [b.id, b.manufacturers]));
+        expect(byId['batch-003']).toEqual(['GREAT POWER 100']);
+        expect(byId['batch-004']).toEqual(['EVE 230']);
+        expect(full.filterBatches(batches, '', 'EVE 230').map((b) => b.id)).toEqual(['batch-006', 'batch-004', 'batch-002', 'batch-001']);
+      } finally {
+        process.env.EXPO_PUBLIC_MOCK_SEED = previous;
+      }
+    });
+
+    it('returns totals and the cells of a single batch', async () => {
+      const { batches, stats } = await svc.getBatchesOverview();
+      expect(stats).toEqual({ totalBatches: batches.length, totalCells: 20, totalCapacity: batches.length * 120 });
+      const cells = await svc.listCells();
+      expect(svc.cellsInBatch(cells, 'batch-002')).toHaveLength(6);
+      expect(svc.cellsInBatch(cells, 'batch-001')).toHaveLength(14);
+    });
+
+    it('puts a newly registered cell into the newest batch while it has room', async () => {
+      const created = await svc.createCell({ rawPayload: '02KCBE516100CHG702099001', source: 'scan' });
+      expect(created.batchId).toBe('batch-002');
+    });
+  });
+
   describe('create / registerScan', () => {
     it('registers a new payload, preserving the raw payload and tagging development validation', async () => {
       const raw = '  NEW-CELL-001\n';

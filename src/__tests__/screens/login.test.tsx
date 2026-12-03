@@ -11,11 +11,11 @@ describe('Login screen', () => {
     jest.clearAllMocks();
   });
 
-  it('shows the welcome content and the configured storage status', async () => {
+  it('shows the welcome content and no storage status label', async () => {
     await renderScreen(<LoginScreen />);
     expect(await screen.findByText('Welcome')).toBeTruthy();
     expect(screen.getByText('Sign in to manage factory battery cells')).toBeTruthy();
-    expect(screen.getByText(/Local Mock Data: Ready/)).toBeTruthy();
+    expect(screen.queryByText(/Local Mock Data/)).toBeNull();
   });
 
   it('requires both fields', async () => {
@@ -34,12 +34,12 @@ describe('Login screen', () => {
     expect(testGlobals.__router.replace).not.toHaveBeenCalled();
   });
 
-  it('signs in with valid credentials and opens All Cells', async () => {
+  it('signs in with valid credentials and opens All Batches', async () => {
     await renderScreen(<LoginScreen />);
     await fireEvent.changeText(await screen.findByLabelText('Username'), 'Admin');
     await fireEvent.changeText(screen.getByLabelText('Password'), 'admin@123');
     await fireEvent.press(screen.getByLabelText('Sign In to Terminal'));
-    await waitFor(() => expect(testGlobals.__router.replace).toHaveBeenCalledWith('/(tabs)/cells'));
+    await waitFor(() => expect(testGlobals.__router.replace).toHaveBeenCalledWith('/(tabs)/batches'));
   });
 
   it('toggles password visibility', async () => {
@@ -54,6 +54,6 @@ describe('Login screen', () => {
     await fireEvent.changeText(await screen.findByLabelText('Username'), ' Admin \n');
     await fireEvent.changeText(screen.getByLabelText('Password'), 'admin@123\n  ');
     await fireEvent.press(screen.getByLabelText('Sign In to Terminal'));
-    await waitFor(() => expect(testGlobals.__router.replace).toHaveBeenCalledWith('/(tabs)/cells'));
+    await waitFor(() => expect(testGlobals.__router.replace).toHaveBeenCalledWith('/(tabs)/batches'));
   });
 });

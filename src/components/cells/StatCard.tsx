@@ -7,8 +7,9 @@ import { colors, radius, shadows } from '@/theme';
 export interface StatCardProps {
   label: string;
   value: string;
-  caption: string;
-  captionIcon: IconName;
+  /** Optional line under the value, shown together with `captionIcon` */
+  caption?: string;
+  captionIcon?: IconName;
   icon: IconName;
   /** Brand tint for the icon tile and positive-trend caption */
   accent?: boolean;
@@ -53,12 +54,14 @@ export function StatCard({ label, value, caption, captionIcon, icon, accent }: S
         <AppText variant="headlineMd" style={{ fontFamily: 'HankenGrotesk_800ExtraBold', fontSize: 20, lineHeight: 24 }}>
           {value}
         </AppText>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 0 }}>
-          <Icon name={captionIcon} size={14} color={accent ? colors.emerald600 : colors.slate500} />
-          <AppText variant="labelMd" color={accent ? colors.emerald600 : colors.slate500} style={{ letterSpacing: 0 }}>
-            {caption}
-          </AppText>
-        </View>
+        {caption && captionIcon ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 0 }}>
+            <Icon name={captionIcon} size={14} color={accent ? colors.emerald600 : colors.slate500} />
+            <AppText variant="labelMd" color={accent ? colors.emerald600 : colors.slate500} style={{ letterSpacing: 0 }}>
+              {caption}
+            </AppText>
+          </View>
+        ) : null}
       </View>
     </View>
   );

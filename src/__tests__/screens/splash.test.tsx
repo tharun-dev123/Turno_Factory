@@ -22,7 +22,7 @@ describe('Splash screen', () => {
     expect(testGlobals.__router.replace).toHaveBeenCalledWith('/login');
   });
 
-  it('opens All Cells when a valid session exists', async () => {
+  it('opens All Batches when a valid session exists', async () => {
     jest.useRealTimers();
     await login('Admin', 'admin@123');
     jest.useFakeTimers();
@@ -30,6 +30,6 @@ describe('Splash screen', () => {
     await act(async () => {
       jest.advanceTimersByTime(2000);
     });
-    expect(testGlobals.__router.replace).toHaveBeenCalledWith('/(tabs)/cells');
+    expect(testGlobals.__router.replace).toHaveBeenCalledWith('/(tabs)/batches');
   });
 });

@@ -5,7 +5,7 @@
  * because the actual payload structure is still unconfirmed. The same limits are enforced by the server.
  */
 
-/** Safety bound only (mirrors LIMITS.maxPayloadLength in the Apps Script backend). */
+/** Safety bound only. */
 export const MAX_PAYLOAD_LENGTH = 512;
 
 const CONTROL_CHARACTERS = /[\u0000-\u001F\u007F]/;

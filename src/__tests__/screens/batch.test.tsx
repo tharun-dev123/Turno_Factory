@@ -1,24 +1,36 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
-import AllCellsScreen from '@/app/(tabs)/cells';
+import BatchScreen from '@/app/batch/[id]';
 
 import * as cellService from '@/services/cellService';
 import { renderScreen, testGlobals } from '@/testUtils/renderScreen';
 
-describe('All Cells screen', () => {
-  beforeEach(() => jest.clearAllMocks());
+describe('Batch screen (cells in one batch)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    testGlobals.__routeParams = { id: 'batch-001' };
+  });
 
-  it('shows stats and the list of seeded cells, newest first', async () => {
-    await renderScreen(<AllCellsScreen />);
-    expect(await screen.findByText('Battery Inventory')).toBeTruthy();
+  it('shows the batch name, its cell count and only the cells in that batch', async () => {
+    await renderScreen(<BatchScreen />);
+    expect(await screen.findByText('Batch 001')).toBeTruthy();
+    expect(await screen.findByText('02KCBE516100CHG702023925')).toBeTruthy();
+    expect(await screen.findByText('14 cells')).toBeTruthy();
+    expect(screen.queryByText('02KCBE516100CHG702023970')).toBeNull(); // belongs to Batch 002
+  });
+
+  it('shows the cells of another batch when opened with that batch id', async () => {
+    testGlobals.__routeParams = { id: 'batch-002' };
+    await renderScreen(<BatchScreen />);
+    expect(await screen.findByText('Batch 002')).toBeTruthy();
     expect(await screen.findByText('02KCBE516100CHG702023970')).toBeTruthy();
-    expect(screen.getByText('Total Cells')).toBeTruthy();
-    expect(screen.getByText('20')).toBeTruthy();
+    expect(await screen.findByText('6 cells')).toBeTruthy();
+    expect(screen.queryByText('02KCBE516100DHG702113060')).toBeNull(); // belongs to Batch 001
   });
 
   it('filters by barcode and shows the no-match state', async () => {
-    await renderScreen(<AllCellsScreen />);
-    await screen.findByText('02KCBE516100CHG702023970');
+    await renderScreen(<BatchScreen />);
+    await screen.findByText('02KCBE516100CHG702023925');
     const search = screen.getByLabelText('Search cells');
 
     await fireEvent.changeText(search, 'CHG702022741');
@@ -29,15 +41,15 @@ describe('All Cells screen', () => {
   });
 
   it('opens a cell when tapped', async () => {
-    await renderScreen(<AllCellsScreen />);
-    const row = await screen.findByLabelText('Serial #020, barcode 02KCBE516100CHG702023970, Under Review');
+    await renderScreen(<BatchScreen />);
+    const row = await screen.findByLabelText('Serial #014, barcode 02KCBE516100CHG702023925, Under Review');
     await fireEvent.press(row);
-    expect(testGlobals.__router.push).toHaveBeenCalledWith({ pathname: '/cell/[id]', params: { id: 'dummy-020' } });
+    expect(testGlobals.__router.push).toHaveBeenCalledWith({ pathname: '/cell/[id]', params: { id: 'dummy-014' } });
   });
 
   it('shows each cell\'s visual inspection status pill in the list', async () => {
-    await renderScreen(<AllCellsScreen />);
-    await screen.findByLabelText('Serial #020, barcode 02KCBE516100CHG702023970, Under Review');
+    await renderScreen(<BatchScreen />);
+    await screen.findByLabelText('Serial #014, barcode 02KCBE516100CHG702023925, Under Review');
     expect(screen.getAllByText('Under Review').length).toBeGreaterThan(0);
     // Older cells are outside the first rendered window, so find them by search.
     await fireEvent.changeText(screen.getByLabelText('Search cells'), 'CHG702023904');
@@ -49,16 +61,16 @@ describe('All Cells screen', () => {
 
   it('searches the already loaded list: typing never reloads from the data source', async () => {
     const overview = jest.spyOn(cellService, 'getCellsOverview');
-    await renderScreen(<AllCellsScreen />);
-    await screen.findByText('02KCBE516100CHG702023970');
+    await renderScreen(<BatchScreen />);
+    await screen.findByText('02KCBE516100CHG702023925');
     const loadsBefore = overview.mock.calls.length;
 
     const search = screen.getByLabelText('Search cells');
     await fireEvent.changeText(search, 'CHG702022741');
     expect(await screen.findByText('02KCBE516100CHG702022741')).toBeTruthy();
-    expect(screen.queryByText('02KCBE516100CHG702023970')).toBeNull();
+    expect(screen.queryByText('02KCBE516100CHG702023925')).toBeNull();
     await fireEvent.changeText(search, '');
-    expect(await screen.findByText('02KCBE516100CHG702023970')).toBeTruthy();
+    expect(await screen.findByText('02KCBE516100CHG702023925')).toBeTruthy();
 
     expect(overview.mock.calls.length).toBe(loadsBefore);
     overview.mockRestore();
@@ -70,7 +82,7 @@ describe('All Cells screen', () => {
     const GP_GOOD = '02KCBE516100DHG702113060'; // dummy-001
     const EVE_GOOD = '02KCBE516100CHG702021596'; // dummy-002
     const DAMAGED = '02KCBE516100CHG702023904'; // dummy-010
-    const NEWEST = '02KCBE516100CHG702023970'; // dummy-020
+    const NEWEST = '02KCBE516100CHG702023925'; // dummy-020
 
     async function openSheet() {
       await fireEvent.press(await screen.findByTestId('open-filters'));
@@ -87,7 +99,7 @@ describe('All Cells screen', () => {
     }
 
     it('shows one search bar with a filter button beside it, and no permanent dropdowns', async () => {
-      await renderScreen(<AllCellsScreen />);
+      await renderScreen(<BatchScreen />);
       await screen.findByText(NEWEST);
       expect(screen.getByLabelText('Search cells')).toBeTruthy();
       expect(screen.getByLabelText('Filters')).toBeTruthy();
@@ -97,7 +109,7 @@ describe('All Cells screen', () => {
     });
 
     it('opens a sheet with both dropdowns set to "all" and Reset / Apply Filters buttons', async () => {
-      await renderScreen(<AllCellsScreen />);
+      await renderScreen(<BatchScreen />);
       await screen.findByText(NEWEST);
       await openSheet();
       expect(screen.getByLabelText('Manufacturer: All manufacturers')).toBeTruthy();
@@ -107,7 +119,7 @@ describe('All Cells screen', () => {
     });
 
     it('offers the two manufacturers plus "Not set", and the four statuses', async () => {
-      await renderScreen(<AllCellsScreen />);
+      await renderScreen(<BatchScreen />);
       await openSheet();
       await fireEvent.press(screen.getByTestId('filter-manufacturer'));
       expect(screen.getByTestId('filter-manufacturer-GREAT POWER 100')).toBeTruthy();
@@ -118,7 +130,7 @@ describe('All Cells screen', () => {
     });
 
     it('does not change the list until Apply Filters is pressed', async () => {
-      await renderScreen(<AllCellsScreen />);
+      await renderScreen(<BatchScreen />);
       await screen.findByText(NEWEST);
       await openSheet();
       await choose('manufacturer', 'EVE 230');
@@ -129,7 +141,7 @@ describe('All Cells screen', () => {
     });
 
     it('filters by manufacturer, by "Not set", and by cell status', async () => {
-      await renderScreen(<AllCellsScreen />);
+      await renderScreen(<BatchScreen />);
       await screen.findByText(NEWEST);
 
       await openSheet();
@@ -153,7 +165,7 @@ describe('All Cells screen', () => {
     });
 
     it('keeps the filters active, shows how many are on, and remembers them when the sheet is reopened', async () => {
-      await renderScreen(<AllCellsScreen />);
+      await renderScreen(<BatchScreen />);
       await screen.findByText(NEWEST);
       await openSheet();
       await choose('status', 'Good');
@@ -168,7 +180,7 @@ describe('All Cells screen', () => {
     });
 
     it('closing the sheet without applying keeps the filters that were already active', async () => {
-      await renderScreen(<AllCellsScreen />);
+      await renderScreen(<BatchScreen />);
       await screen.findByText(NEWEST);
       await openSheet();
       await choose('manufacturer', 'EVE 230');
@@ -185,7 +197,7 @@ describe('All Cells screen', () => {
     });
 
     it('Reset clears both filters', async () => {
-      await renderScreen(<AllCellsScreen />);
+      await renderScreen(<BatchScreen />);
       await screen.findByText(NEWEST);
       await openSheet();
       await choose('manufacturer', 'EVE 230');
@@ -203,7 +215,7 @@ describe('All Cells screen', () => {
     });
 
     it('works together with the search text (all must match)', async () => {
-      await renderScreen(<AllCellsScreen />);
+      await renderScreen(<BatchScreen />);
       await screen.findByText(NEWEST);
       await openSheet();
       await choose('status', 'Good');
@@ -216,7 +228,7 @@ describe('All Cells screen', () => {
     });
 
     it('shows a "no matching cells" state with a way to clear everything', async () => {
-      await renderScreen(<AllCellsScreen />);
+      await renderScreen(<BatchScreen />);
       await screen.findByText(NEWEST);
       await openSheet();
       await choose('status', 'Damaged');
@@ -230,9 +242,9 @@ describe('All Cells screen', () => {
       expect(screen.getByLabelText('Filters')).toBeTruthy();
     });
 
-    it('never reloads from the data source when filters are applied, and the stat cards keep counting all cells', async () => {
+    it('never reloads from the data source when filters are applied, and the batch keeps counting all its cells', async () => {
       const overview = jest.spyOn(cellService, 'getCellsOverview');
-      await renderScreen(<AllCellsScreen />);
+      await renderScreen(<BatchScreen />);
       await screen.findByText(NEWEST);
       const loadsBefore = overview.mock.calls.length;
       await openSheet();
@@ -240,7 +252,7 @@ describe('All Cells screen', () => {
       await apply();
       await screen.findByText(EVE_GOOD);
       expect(overview.mock.calls.length).toBe(loadsBefore);
-      expect(screen.getByText('20')).toBeTruthy(); // Total Cells still counts every cell
+      expect(screen.getByText('14 cells')).toBeTruthy(); // the batch still counts every cell
       overview.mockRestore();
     });
   });

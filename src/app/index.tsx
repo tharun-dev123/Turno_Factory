@@ -4,7 +4,6 @@ import { Animated, Easing, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/AppText';
-import { Icon } from '@/components/ui/Icon';
 import { TurnoLogo } from '@/components/ui/TurnoLogo';
 import { appConfig } from '@/config/appConfig';
 import { useAuth } from '@/context/AuthContext';
@@ -35,7 +34,7 @@ export default function SplashScreenRoute() {
   // Leave the splash once the animation finished and the stored session has been checked.
   useEffect(() => {
     if (!minTimeElapsed || status === 'loading') return;
-    router.replace(status === 'authenticated' ? '/(tabs)/cells' : '/login');
+    router.replace(status === 'authenticated' ? '/(tabs)/batches' : '/login');
   }, [minTimeElapsed, status, router]);
 
   const width = progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
@@ -98,28 +97,6 @@ export default function SplashScreenRoute() {
       </View>
 
       <View style={{ alignItems: 'center', gap: 10 }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-            paddingHorizontal: 14,
-            paddingVertical: 8,
-            borderRadius: radius.full,
-            backgroundColor: colors.surface,
-            borderWidth: 1,
-            borderColor: colors.slate200,
-          }}
-        >
-          <Icon name="sync" size={16} color={colors.turnoOrange} />
-          <AppText variant="bodyMd" color={colors.slate800}>
-            {appConfig.storage.name} Sync
-          </AppText>
-          <AppText variant="labelMd" color={colors.success}>
-            • {appConfig.storage.statusOnline}
-          </AppText>
-          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.emerald500 }} />
-        </View>
         <AppText variant="bodySm" color={colors.textMuted}>
           {appConfig.footerTagline} • v{appConfig.version}
         </AppText>

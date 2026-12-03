@@ -4,7 +4,7 @@ import { checkPayloadStructure } from './payloadChecks';
 /**
  * LIVE-mode client validator.
  *
- * The Apps Script backend is the only authority on which validation mode applies (pilot or, later,
+ * The backend is the only authority on which validation mode applies (pilot or, later,
  * strict production) and on how the Battery Barcode is derived. This client-side check only rejects
  * obviously unusable input early (empty, control characters, oversized) so the operator gets instant
  * feedback; the server repeats every check. The result is tagged `development` (= "not production

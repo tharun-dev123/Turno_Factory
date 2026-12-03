@@ -24,29 +24,27 @@ describe('resolveDataMode', () => {
 });
 
 describe('resolveApiBaseUrl', () => {
-  const good = 'https://script.google.com/macros/s/AKfycbx_abc-123/exec';
+  const good = 'https://api.example.com';
 
   it('is empty in mock mode', () => {
     expect(resolveApiBaseUrl(undefined, 'mock')).toBe('');
     expect(resolveApiBaseUrl(good, 'mock')).toBe('');
   });
 
-  it('accepts consumer and Workspace Apps Script /exec URLs in live mode', () => {
+  it('accepts an https base URL in live mode and trims trailing slashes', () => {
     expect(resolveApiBaseUrl(good, 'live')).toBe(good);
-    expect(resolveApiBaseUrl('https://script.google.com/a/macros/example.com/s/AKfy-1_2/exec', 'live')).toContain('/a/macros/');
+    expect(resolveApiBaseUrl('https://192.168.100.194/', 'live')).toBe('https://192.168.100.194');
   });
 
   it('refuses a missing or malformed URL in live mode', () => {
     expect(() => resolveApiBaseUrl(undefined, 'live')).toThrow(/not set/);
     expect(() => resolveApiBaseUrl('', 'live')).toThrow(/not set/);
     for (const bad of [
-      'http://script.google.com/macros/s/ID/exec',
-      'https://evil.example.com/macros/s/ID/exec',
-      'https://script.google.com/macros/s/ID/dev',
-      'https://script.google.com/macros/s/ID/exec?x=1',
-      'REPLACE_WITH_WEB_APP_URL',
+      'http://api.example.com',
+      'https://api.example.com/?x=1',
+      'REPLACE_WITH_API_URL',
     ]) {
-      expect(() => resolveApiBaseUrl(bad, 'live')).toThrow(/Apps Script web app URL/);
+      expect(() => resolveApiBaseUrl(bad, 'live')).toThrow(/EXPO_PUBLIC_API_URL/);
     }
   });
 });

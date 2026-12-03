@@ -10,8 +10,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_DATA_MODE": "live",
-        "EXPO_PUBLIC_API_URL": "https://script.google.com/a/macros/turno.club/s/AKfycbyJGdQDE22FXeaVI9qhXoBS-BttuiFZMcry-e-Imw6P507d64NAZpNWTtooDo4tb9gP/exec"
+        "EXPO_PUBLIC_DATA_MODE": "live"
       }
     },
     "production": {
@@ -19,8 +18,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_DATA_MODE": "live",
-        "EXPO_PUBLIC_API_URL": "https://script.google.com/a/macros/turno.club/s/AKfycbyJGdQDE22FXeaVI9qhXoBS-BttuiFZMcry-e-Imw6P507d64NAZpNWTtooDo4tb9gP/exec"
+        "EXPO_PUBLIC_DATA_MODE": "live"
       }
     }
   },

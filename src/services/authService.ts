@@ -5,7 +5,7 @@ import { clearSession, normalizeRole, readSession, writeSession, type Session } 
 
 /**
  * Auth service: the ONLY way screens read or change the signed-in session.
- * Credentials are validated by the auth backend (mock in development, Google Apps Script when live).
+ * Credentials are validated by the auth backend (mock in development, the Python backend when live).
  * The session token is kept in the device's secure storage (see sessionStore).
  */
 

@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog';
 import { DetailSection } from '@/components/cells/DetailParts';
-import { RescanModal } from '@/components/scanner/RescanModal';
 import { AppText } from '@/components/ui/AppText';
 import { BrandHeader } from '@/components/ui/BrandHeader';
 import { Button } from '@/components/ui/Button';
@@ -20,7 +19,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { useCell } from '@/hooks/useCell';
 import { useCellForm, type CellFormValues } from '@/hooks/useCellForm';
-import { MANUFACTURERS, MAX_REMARKS_LENGTH, REMARKS_REQUIRED_STATUSES, VISUAL_INSPECTION_STATUSES, type CellRecord, type Manufacturer, type VisualInspectionStatus } from '@/models/cell';
+import { MAX_REMARKS_LENGTH, REMARKS_REQUIRED_STATUSES, VISUAL_INSPECTION_STATUSES, type CellRecord, type VisualInspectionStatus } from '@/models/cell';
 import { colors, radius } from '@/theme';
 import { formatSerial } from '@/utils/format';
 
@@ -68,9 +67,8 @@ function EditForm({ cell, latestVersion, justRegistered }: { cell: CellRecord; l
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
   const toast = useToast();
-  const { values, setField, pendingBarcode, setPendingBarcode, errors, formError, dirty, saving, save } = useCellForm(cell);
+  const { values, setField, errors, formError, dirty, saving, save } = useCellForm(cell);
 
-  const [rescanOpen, setRescanOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
 
   // Guard against losing unsaved changes (header back, Cancel, hardware back).
@@ -101,8 +99,6 @@ function EditForm({ cell, latestVersion, justRegistered }: { cell: CellRecord; l
   };
 
   const onCancel = () => router.back(); // prevented (and confirmed) automatically when dirty
-
-  const barcodeShown = pendingBarcode?.barcode ?? cell.batteryBarcode;
 
   return (
     <KeyboardAvoider style={{ flex: 1 }}>
@@ -158,54 +154,18 @@ function EditForm({ cell, latestVersion, justRegistered }: { cell: CellRecord; l
           </View>
         ) : null}
 
-        {/* Summary card (same layout as Cell Details; Rescan replaces Copy) */}
+        {/* Summary card (same layout as Cell Details) */}
         <Card style={{ gap: 10, borderRadius: radius.xxl }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.xl, backgroundColor: colors.slate50, borderWidth: 1, borderColor: colors.slate200 }}>
             <Icon name="battery-charging-full" size={24} color={colors.turnoOrange} />
             <AppText variant="monoLg" numberOfLines={1} ellipsizeMode="middle" selectable style={{ flex: 1 }}>
-              {barcodeShown}
+              {cell.batteryBarcode}
             </AppText>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Rescan battery barcode"
-              onPress={() => setRescanOpen(true)}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-                borderRadius: radius.lg,
-                borderWidth: 1,
-                borderColor: colors.orange200,
-                backgroundColor: pressed ? colors.orange100 : colors.orange50,
-              })}
-            >
-              <Icon name="qr-code-scanner" size={16} color={colors.turnoOrange} />
-              <AppText variant="labelLg" color={colors.turnoOrange} style={{ fontSize: 13 }}>
-                Rescan
-              </AppText>
-            </Pressable>
           </View>
-          {pendingBarcode ? (
-            <AppText variant="bodySm" color={colors.slate500}>
-              Barcode will change when you save. Duplicates are rejected.
-            </AppText>
-          ) : null}
         </Card>
 
         <DetailSection title="Cell Information">
           <View style={{ padding: 16, gap: 14 }}>
-            <View style={{ gap: 6 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <AppText variant="labelLg" style={{ fontSize: 14 }}>
-                  Serial Number
-                </AppText>
-                <Icon name="lock" size={14} color={colors.slate400} />
-              </View>
-              <TextField mono editable={false} readOnlyLook value={formatSerial(cell.serialNumber)} right={<Icon name="verified-user" size={18} color={colors.slate400} />} accessibilityLabel="Serial number (read-only)" />
-            </View>
-
             <TextField
               label="Cell Local Number"
               mono
@@ -218,22 +178,10 @@ function EditForm({ cell, latestVersion, justRegistered }: { cell: CellRecord; l
               right={<Icon name="grid-view" size={20} color={colors.slate400} />}
             />
 
-            <SelectField
-              label="Manufacturer"
-              value={values.manufacturer}
-              options={MANUFACTURERS}
-              placeholder="Not set"
-              error={errors.manufacturer}
-              onChange={(name) => setField('manufacturer', name as Manufacturer | null)}
-            />
-
             <MeasurementField label="Cell Weight" unit="g" field="cellWeightG" values={values} errors={errors} setField={setField} />
             <MeasurementField label="Cell Voltage (OCV)" unit="V" field="cellVoltageV" values={values} errors={errors} setField={setField} />
             <MeasurementField label="ACIR (1kHz)" unit="mΩ" field="acirMohm" values={values} errors={errors} setField={setField} />
             <MeasurementField label="0.5C DCh capacities" unit="Ah" field="dischargeCapacity05CAh" values={values} errors={errors} setField={setField} />
-            <MeasurementField label="DCIR @20%" unit="mΩ" field="dcir20Mohm" values={values} errors={errors} setField={setField} />
-            <MeasurementField label="DCIR @50%" unit="mΩ" field="dcir50Mohm" values={values} errors={errors} setField={setField} />
-            <MeasurementField label="DCIR @90%" unit="mΩ" field="dcir90Mohm" values={values} errors={errors} setField={setField} />
           </View>
         </DetailSection>
 
@@ -277,16 +225,6 @@ function EditForm({ cell, latestVersion, justRegistered }: { cell: CellRecord; l
         <Button label="Cancel" icon="close" variant="outline" onPress={onCancel} disabled={saving} style={{ flex: 1 }} testID="edit-cancel-button" />
         <Button label="Save Changes" icon="save" onPress={onSave} loading={saving} style={{ flex: 1.3 }} testID="edit-save-button" />
       </View>
-
-      <RescanModal
-        visible={rescanOpen}
-        cellId={cell.id}
-        onClose={() => setRescanOpen(false)}
-        onPicked={(picked) => {
-          setPendingBarcode({ rawPayload: picked.rawPayload, barcode: picked.barcode, source: picked.source });
-          setRescanOpen(false);
-        }}
-      />
 
       <ConfirmDialog
         visible={discardOpen}

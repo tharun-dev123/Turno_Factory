@@ -2,17 +2,17 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { CellRecord, CellStats } from '@/models/cell';
-import { applyCellFilters, filterCells, getCellsOverview, type CellFilters } from '@/services/cellService';
+import { applyCellFilters, cellsInBatch, filterCells, getCellsOverview, type CellFilters } from '@/services/cellService';
 import { getErrorMessage } from '@/services/errors';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 /**
- * Cell list + stats + search for the All Cells screen. Talks only to cellService.
+ * Cell list + search + filters for one batch (the Batch screen). Talks only to cellService.
  * The whole list is loaded once (and again on focus / pull-to-refresh). Searching filters that loaded list on
  * the phone, so typing never causes a request.
  */
-export function useCells() {
+export function useCells(batchId: string) {
   const [query, setQuery] = useState('');
   const [manufacturer, setManufacturer] = useState<CellFilters['manufacturer']>(null);
   const [status, setStatus] = useState<CellFilters['status']>(null);
@@ -33,7 +33,7 @@ export function useCells() {
       const { cells: list, stats: nextStats } = await getCellsOverview('');
       if (id !== requestId.current) return; // a newer request superseded this one
       hasLoaded.current = true;
-      setAllCells(list);
+      setAllCells(cellsInBatch(list, batchId));
       setStats(nextStats);
       setError(null);
       setState('ready');
@@ -44,7 +44,7 @@ export function useCells() {
     } finally {
       if (id === requestId.current) setRefreshing(false);
     }
-  }, []);
+  }, [batchId]);
 
   // Reload whenever the screen gains focus (new scans, edits and deletes happen elsewhere).
   useFocusEffect(
@@ -66,5 +66,5 @@ export function useCells() {
   const refresh = useCallback(() => load('refresh'), [load]);
   const retry = useCallback(() => load('initial'), [load]);
 
-  return { query, setQuery, manufacturer, setManufacturer, status, setStatus, filtersActive, clearAll, cells, stats, state, error, refreshing, refresh, retry };
+  return { query, setQuery, manufacturer, setManufacturer, status, setStatus, filtersActive, clearAll, cells, total: allCells.length, stats, state, error, refreshing, refresh, retry };
 }

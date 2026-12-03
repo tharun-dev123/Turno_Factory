@@ -17,7 +17,7 @@ export default function TabsLayout() {
       tabBar={(props) => <AppTabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
     >
-      <Tabs.Screen name="cells" options={{ title: 'All Cells' }} />
+      <Tabs.Screen name="batches" options={{ title: 'All Batches' }} />
       <Tabs.Screen name="scan" options={{ title: 'Scan' }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
     </Tabs>

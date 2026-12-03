@@ -1,6 +1,6 @@
 /**
  * Common data model for a battery cell record.
- * Used by UI, services, the mock layer, and (later) the Google Apps Script API payloads.
+ * Used by UI, services, the mock layer, and (later) the backend API payloads.
  */
 
 /** Which barcode validator accepted the record. Only `production` records are production-validated. */
@@ -57,6 +57,8 @@ export interface CellRecord extends EditableCellFields {
   serialNumber: number;
   /** 电池条码 / Battery barcode. Unique; primary duplicate key */
   batteryBarcode: string;
+  /** The batch this cell belongs to (`batch-001`). Assigned by the data source on create. Null when unassigned */
+  batchId: string | null;
   /** Original decoded scan payload, preserved unchanged. Null for manually entered barcodes */
   rawPayload: string | null;
   /** Which validator accepted this record */

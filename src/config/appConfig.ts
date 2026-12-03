@@ -8,7 +8,7 @@ import { resolveApiBaseUrl, resolveDataMode, type DataMode } from './runtimeConf
  *
  * Data source (read at build time):
  *   EXPO_PUBLIC_DATA_MODE = "mock" | "live"   (release builds must set it explicitly)
- *   EXPO_PUBLIC_API_URL   = Apps Script web app URL (required when live)
+ *   EXPO_PUBLIC_API_URL   = backend base URL (required when live)
  * Both are public, non-secret values.
  */
 
@@ -35,7 +35,7 @@ export const appConfig = {
 
   /** Storage wording shown in status pills. */
   storage: {
-    name: dataMode === 'mock' ? 'Local Mock Data' : 'Google Sheets',
+    name: dataMode === 'mock' ? 'Local Mock Data' : 'Database',
     statusOnline: 'Ready',
     savedBadge: dataMode === 'mock' ? 'MOCK' : 'LIVE',
   },

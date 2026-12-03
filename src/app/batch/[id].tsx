@@ -1,31 +1,31 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 
 import { CellListItem } from '@/components/cells/CellListItem';
+import { FilterButton } from '@/components/cells/FilterButton';
 import { FilterSheet } from '@/components/cells/FilterSheet';
-import { StatCard } from '@/components/cells/StatCard';
 import { AppText } from '@/components/ui/AppText';
 import { BrandHeader } from '@/components/ui/BrandHeader';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { KeyboardAvoider } from '@/components/ui/KeyboardAware';
-import { Pill } from '@/components/ui/Pill';
 import { SearchBar } from '@/components/ui/SearchBar';
 import { LoadingState, MessageState } from '@/components/ui/StateViews';
-import { TurnoLogo } from '@/components/ui/TurnoLogo';
-import { appConfig } from '@/config/appConfig';
 import { useAuth } from '@/context/AuthContext';
 import { useCells } from '@/hooks/useCells';
+import { formatBatchName } from '@/models/batch';
 import type { CellRecord } from '@/models/cell';
-import { colors, radius, shadows } from '@/theme';
+import { colors } from '@/theme';
 import { formatCount } from '@/utils/format';
 
-/** 03 - All Cells Dashboard */
-export default function AllCellsScreen() {
+/** Cells in one batch (opened from All Batches). */
+export default function BatchScreen() {
   const router = useRouter();
   const { canWrite } = useAuth();
-  const { query, setQuery, manufacturer, setManufacturer, status: statusFilter, setStatus, filtersActive, clearAll, cells, stats, state, error, refreshing, refresh, retry } = useCells();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const batchId = String(id);
+  const { query, setQuery, manufacturer, setManufacturer, status: statusFilter, setStatus, filtersActive, clearAll, cells, total, state, error, refreshing, refresh, retry } = useCells(batchId);
 
   const openCell = (cell: CellRecord) => router.push({ pathname: '/cell/[id]', params: { id: cell.id } });
   const searching = query.trim().length > 0 || filtersActive;
@@ -37,22 +37,20 @@ export default function AllCellsScreen() {
       <BrandHeader>
         <View style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <TurnoLogo height={28} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Go back" hitSlop={10} onPress={() => router.back()} style={{ padding: 4 }}>
+                <Icon name="arrow-back" size={24} color={colors.slate800} />
+              </Pressable>
+              <View style={{ flexShrink: 1 }}>
+                <AppText variant="headlineMd" accessibilityRole="header" numberOfLines={1} style={{ fontSize: 19 }}>
+                  {formatBatchName(batchId)}
+                </AppText>
+                <AppText variant="bodySm" color={colors.slate500}>
+                  {state === 'ready' ? `${formatCount(total)} ${total === 1 ? 'cell' : 'cells'}` : ' '}
+                </AppText>
+              </View>
             </View>
-            <IconButton icon="refresh" accessibilityLabel="Refresh inventory" onPress={refresh} />
-          </View>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-            <View>
-              <AppText variant="headlineMd" accessibilityRole="header" style={{ fontFamily: 'HankenGrotesk_800ExtraBold' }}>
-                Battery Inventory
-              </AppText>
-              <AppText variant="bodySm" color={colors.slate500}>
-                Live assembly line registry
-              </AppText>
-            </View>
-            <Pill label={`${appConfig.storage.name} ${state === 'error' ? 'Offline' : 'Synced'}`} tone={state === 'error' ? 'danger' : 'success'} dot />
+            <IconButton icon="refresh" accessibilityLabel="Refresh cells" onPress={refresh} />
           </View>
         </View>
       </BrandHeader>
@@ -68,76 +66,16 @@ export default function AllCellsScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.turnoOrange} colors={[colors.turnoOrange]} />}
         ListHeaderComponent={
           <View style={{ gap: 16, marginBottom: 14 }}>
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              <StatCard
-                label="Total Cells"
-                value={stats ? formatCount(stats.total) : '—'}
-                caption={stats ? `+${formatCount(stats.addedToday)} today` : '—'}
-                captionIcon="trending-up"
-                icon="inventory-2"
-                accent
-              />
-              <StatCard
-                label="Recently Added"
-                value={stats ? `${formatCount(stats.addedLast24h)} Cells` : '—'}
-                caption="Last 24 hours"
-                captionIcon="access-time"
-                icon="schedule"
-              />
-            </View>
-
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <SearchBar value={query} onChangeText={setQuery} placeholder="Search Cell ID or Serial No..." />
               </View>
-              <Pressable
-                testID="open-filters"
-                accessibilityRole="button"
-                accessibilityLabel={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : 'Filters'}
-                onPress={() => setFiltersOpen(true)}
-                style={({ pressed }) => [
-                  {
-                    width: 52,
-                    height: 52,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: radius.xl,
-                    borderWidth: activeFilterCount > 0 ? 1.5 : 1,
-                    borderColor: activeFilterCount > 0 ? colors.turnoOrange : colors.slate200,
-                    backgroundColor: activeFilterCount > 0 ? colors.orange50 : pressed ? colors.slate50 : colors.surface,
-                  },
-                  shadows.card,
-                ]}
-              >
-                <Icon name="tune" size={22} color={activeFilterCount > 0 ? colors.turnoOrange : colors.slate700} />
-                {activeFilterCount > 0 ? (
-                  <View
-                    style={{
-                      position: 'absolute',
-                      top: -6,
-                      right: -6,
-                      minWidth: 20,
-                      height: 20,
-                      paddingHorizontal: 5,
-                      borderRadius: 10,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: colors.turnoOrange,
-                      borderWidth: 2,
-                      borderColor: colors.background,
-                    }}
-                  >
-                    <AppText variant="labelSm" color="#FFFFFF" style={{ fontSize: 10, lineHeight: 12 }}>
-                      {activeFilterCount}
-                    </AppText>
-                  </View>
-                ) : null}
-              </Pressable>
+              <FilterButton activeCount={activeFilterCount} onPress={() => setFiltersOpen(true)} />
             </View>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 }}>
               <AppText variant="overline" color={colors.slate600} style={{ fontSize: 12 }}>
-                Registered Batch Registry
+                Cells in this batch
               </AppText>
             </View>
           </View>
@@ -169,8 +107,8 @@ export default function AllCellsScreen() {
           ) : (
             <MessageState
               icon="inventory-2"
-              title="No cells registered yet"
-              message={canWrite ? 'Scan a battery cell to register it. It will appear here.' : 'No battery cells have been registered yet.'}
+              title="No cells in this batch"
+              message={canWrite ? 'Scan a battery cell to register it. It will appear in the newest batch.' : 'This batch has no cells yet.'}
               actionLabel={canWrite ? 'Scan a cell' : undefined}
               onAction={canWrite ? () => router.navigate('/(tabs)/scan') : undefined}
             />

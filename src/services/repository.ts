@@ -1,12 +1,11 @@
 import { appConfig } from '@/config/appConfig';
 
-import { apiAuthBackend, apiCellRepository } from './api';
 import type { AuthBackend, CellRepository } from './contracts';
 
 /**
  * SINGLE SELECTION POINT for the data source.
  *
- * - live: Google Apps Script API (`./api`). Used by preview/production (factory) builds.
+ * - live: Python backend client. Not implemented yet; selecting it throws until the client is added.
  * - mock: local dummy data (`./mock`). For development and tests only.
  *
  * The condition below is written with `__DEV__` and `process.env.EXPO_PUBLIC_DATA_MODE` inlined by Metro so
@@ -29,7 +28,7 @@ if (__DEV__ || process.env.EXPO_PUBLIC_DATA_MODE === 'mock') {
 }
 
 function select(): MockModules {
-  if (appConfig.dataMode === 'live') return { cell: apiCellRepository, auth: apiAuthBackend };
+  if (appConfig.dataMode === 'live') throw new Error('Live data mode is not implemented yet: the Python backend client has not been added.');
   if (!mock) throw new Error('Mock data mode is not available in this build.');
   return mock;
 }

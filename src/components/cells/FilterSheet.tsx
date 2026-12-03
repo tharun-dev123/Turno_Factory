@@ -29,22 +29,29 @@ export interface FilterSheetProps {
   /** Clear both filters */
   onReset: () => void;
   onClose: () => void;
+  /** Sheet title. Default: "Filter Cells" */
+  title?: string;
+  /** Show the Cell Status dropdown (default true). Batches only filter by manufacturer. */
+  showStatus?: boolean;
+  /** Offer the "Not set" manufacturer choice (default true) */
+  allowNotSet?: boolean;
 }
 
 /**
  * Bottom sheet with the Manufacturer and Cell Status filters. Choices are only a draft until "Apply Filters" is
  * pressed; closing the sheet without applying keeps the filters that were already active.
  */
-export function FilterSheet({ visible, filters, onApply, onReset, onClose }: FilterSheetProps) {
+export function FilterSheet({ visible, ...rest }: FilterSheetProps) {
+  const { onClose } = rest;
   return (
     <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
       {/* Mounted only while open, so each opening starts from the filters that are currently applied. */}
-      {visible ? <SheetBody filters={filters} onApply={onApply} onReset={onReset} onClose={onClose} /> : null}
+      {visible ? <SheetBody {...rest} /> : null}
     </Modal>
   );
 }
 
-function SheetBody({ filters, onApply, onReset, onClose }: Omit<FilterSheetProps, 'visible'>) {
+function SheetBody({ filters, onApply, onReset, onClose, title = 'Filter Cells', showStatus = true, allowNotSet = true }: Omit<FilterSheetProps, 'visible'>) {
   const insets = useSafeAreaInsets();
   const [manufacturer, setManufacturer] = useState<CellFilters['manufacturer']>(filters.manufacturer);
   const [status, setStatus] = useState<CellFilters['status']>(filters.status);
@@ -67,7 +74,7 @@ function SheetBody({ filters, onApply, onReset, onClose }: Omit<FilterSheetProps
         ]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 12 }}>
-          <AppText variant="headlineSm">Filter Cells</AppText>
+          <AppText variant="headlineSm">{title}</AppText>
           <Pressable accessibilityRole="button" accessibilityLabel="Close filters" hitSlop={12} onPress={onClose}>
             <Icon name="close" size={22} color={colors.slate500} />
           </Pressable>
@@ -75,8 +82,8 @@ function SheetBody({ filters, onApply, onReset, onClose }: Omit<FilterSheetProps
         <View style={{ height: 1, backgroundColor: colors.slate100, marginHorizontal: 20 }} />
 
         <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ padding: 20, gap: 18 }} keyboardShouldPersistTaps="handled">
-          <FilterDropdown label="Manufacturer" options={MANUFACTURER_OPTIONS} value={manufacturer} onChange={setManufacturer} testID="filter-manufacturer" />
-          <FilterDropdown label="Cell Status" options={STATUS_OPTIONS} value={status} onChange={setStatus} testID="filter-status" />
+          <FilterDropdown label="Manufacturer" options={allowNotSet ? MANUFACTURER_OPTIONS : MANUFACTURER_OPTIONS.filter((option) => option.value !== 'none')} value={manufacturer} onChange={setManufacturer} testID="filter-manufacturer" />
+          {showStatus ? <FilterDropdown label="Cell Status" options={STATUS_OPTIONS} value={status} onChange={setStatus} testID="filter-status" /> : null}
         </ScrollView>
 
         <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingTop: 4 }}>

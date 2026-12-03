@@ -1,4 +1,6 @@
 // Jest setup: in-memory AsyncStorage and SecureStore, and instant mock latency.
+// Tests run on the small 20-cell seed (2 batches); the full 8-batch demo seed is checked in its own test.
+process.env.EXPO_PUBLIC_MOCK_SEED = 'basic';
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );

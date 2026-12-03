@@ -29,7 +29,7 @@ export default function LoginScreen() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const passwordRef = useRef<TextInputHandle>(null);
 
-  if (status === 'authenticated') return <Redirect href="/(tabs)/cells" />;
+  if (status === 'authenticated') return <Redirect href="/(tabs)/batches" />;
 
   const onSubmit = async () => {
     if (submitting) return;
@@ -38,7 +38,7 @@ export default function LoginScreen() {
     setFieldErrors({});
     try {
       await signIn(username, password);
-      router.replace('/(tabs)/cells');
+      router.replace('/(tabs)/batches');
     } catch (error) {
       if (error instanceof ValidationError) {
         setFieldErrors(error.fieldErrors);
@@ -146,24 +146,6 @@ export default function LoginScreen() {
         </View>
 
         <View style={{ alignItems: 'center', gap: 8 }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              paddingHorizontal: 14,
-              paddingVertical: 6,
-              borderRadius: radius.full,
-              backgroundColor: colors.successSoft,
-              borderWidth: 1,
-              borderColor: colors.successBorder,
-            }}
-          >
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success }} />
-            <AppText variant="labelMd" color={colors.successText} style={{ fontWeight: '700' }}>
-              {appConfig.storage.name}: {appConfig.storage.statusOnline}
-            </AppText>
-          </View>
           <AppText variant="bodySm" color={colors.textSubtle}>
             v{appConfig.version} • Turno Battery Ops Build {appConfig.buildNumber}
           </AppText>

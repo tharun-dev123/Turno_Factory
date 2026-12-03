@@ -22,10 +22,10 @@ describe('Edit Cell screen', () => {
     expect(screen.queryByLabelText('Save Changes')).toBeNull();
   });
 
-  it('loads the cell with a locked serial and no unsaved changes', async () => {
+  it('loads the cell with no unsaved changes', async () => {
     await renderScreen(<EditCellScreen />);
     expect(await screen.findByText('Edit Cell')).toBeTruthy();
-    expect(screen.getByLabelText('Serial number (read-only)').props.editable).toBe(false);
+    expect(screen.queryByLabelText('Serial number (read-only)')).toBeNull();
     expect(screen.queryByText('Unsaved Changes')).toBeNull();
     expect(screen.getByLabelText('Save Changes').props.accessibilityState?.disabled).toBeFalsy();
   });
@@ -54,13 +54,11 @@ describe('Edit Cell screen', () => {
   it('saves valid changes through the service and goes back', async () => {
     await renderScreen(<EditCellScreen />);
     await fireEvent.changeText(await screen.findByLabelText('Cell Weight'), '3333.3');
-    await fireEvent.changeText(screen.getByLabelText('DCIR @90%'), '');
     await fireEvent.press(screen.getByLabelText('Save Changes'));
     await waitFor(() => expect(testGlobals.__router.back).toHaveBeenCalled());
 
     const saved = await getCell('dummy-001');
     expect(saved.cellWeightG).toBe(3333.3);
-    expect(saved.dcir90Mohm).toBeNull();
     expect(saved.batteryBarcode).toBe('02KCBE516100DHG702113060');
   });
   describe('Visual Inspection', () => {
@@ -165,36 +163,6 @@ describe('Edit Cell screen', () => {
       await fireEvent.press(button);
       await waitFor(() => expect(testGlobals.__router.back).toHaveBeenCalled());
       expect(await getCell('dummy-001')).toEqual(before); // same version and updatedAt: no write happened
-    });
-  });
-
-  describe('Manufacturer', () => {
-    it('offers exactly the two manufacturers plus "Not set"', async () => {
-      await renderScreen(<EditCellScreen />);
-      await fireEvent.press(await screen.findByLabelText(/^Manufacturer: /));
-      expect(screen.getAllByText('GREAT POWER 100').length).toBeGreaterThan(0);
-      expect(screen.getAllByText('EVE 230').length).toBeGreaterThan(0);
-      expect(screen.getByText('Not set')).toBeTruthy();
-    });
-
-    it('saves the chosen manufacturer', async () => {
-      testGlobals.__routeParams = { id: 'dummy-013' };
-      await renderScreen(<EditCellScreen />);
-      await fireEvent.press(await screen.findByLabelText(/^Manufacturer: /));
-      await fireEvent.press(screen.getByText('EVE 230'));
-      await fireEvent.press(screen.getByLabelText('Save Changes'));
-      await waitFor(() => expect(testGlobals.__router.back).toHaveBeenCalled());
-      expect((await getCell('dummy-013')).manufacturer).toBe('EVE 230');
-    });
-
-    it('can clear it with "Not set"', async () => {
-      testGlobals.__routeParams = { id: 'dummy-001' };
-      await renderScreen(<EditCellScreen />);
-      await fireEvent.press(await screen.findByLabelText(/^Manufacturer: /));
-      await fireEvent.press(screen.getByText('Not set'));
-      await fireEvent.press(screen.getByLabelText('Save Changes'));
-      await waitFor(() => expect(testGlobals.__router.back).toHaveBeenCalled());
-      expect((await getCell('dummy-001')).manufacturer).toBeNull();
     });
   });
 });

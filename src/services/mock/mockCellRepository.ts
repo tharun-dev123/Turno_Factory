@@ -1,3 +1,4 @@
+import { BATCH_CAPACITY, batchSequence, makeBatchId } from '@/models/batch';
 import {
   DEFAULT_VISUAL_STATUS,
   REMARKS_REQUIRED_STATUSES,
@@ -37,6 +38,8 @@ async function load(): Promise<void> {
         visualInspectionStatus: cell.visualInspectionStatus ?? DEFAULT_VISUAL_STATUS,
         remarks: cell.remarks ?? null,
         manufacturer: cell.manufacturer ?? null,
+        // Records saved before batches existed are grouped by serial number, BATCH_CAPACITY per batch.
+        batchId: cell.batchId === undefined ? makeBatchId(Math.ceil(cell.serialNumber / BATCH_CAPACITY)) : cell.batchId,
       };
     });
     const storedCounter = await readSerialCounter();
@@ -46,7 +49,7 @@ async function load(): Promise<void> {
   }
 
   // First run: seed.
-  cache = mockSeedMode === 'empty' ? [] : buildDummyCells();
+  cache = mockSeedMode === 'empty' ? [] : buildDummyCells(new Date(), mockSeedMode === 'full');
   serialCounter = cache.reduce((max, cell) => Math.max(max, cell.serialNumber), 0);
   await writeCells(cache);
   await writeSerialCounter(serialCounter);
@@ -72,6 +75,18 @@ function withLock<T>(task: () => Promise<T>): Promise<T> {
 async function persist(): Promise<void> {
   await writeCells(cache ?? []);
   await writeSerialCounter(serialCounter);
+}
+
+/** The newest batch while it has room, otherwise the next batch. Like the backend, the app never picks the batch. */
+function nextBatchId(cells: CellRecord[]): string {
+  const counts = new Map<number, number>();
+  for (const cell of cells) {
+    const sequence = cell.batchId ? batchSequence(cell.batchId) : null;
+    if (sequence !== null) counts.set(sequence, (counts.get(sequence) ?? 0) + 1);
+  }
+  const newest = Math.max(0, ...counts.keys());
+  if (newest === 0) return makeBatchId(1);
+  return makeBatchId((counts.get(newest) ?? 0) >= BATCH_CAPACITY ? newest + 1 : newest);
 }
 
 function newId(): string {
@@ -114,6 +129,7 @@ export const mockCellRepository: CellRepository = {
         serialNumber: serialCounter,
         batteryBarcode: input.batteryBarcode,
         rawPayload: input.rawPayload,
+        batchId: nextBatchId(cells),
         validationMode: input.validationMode,
         cellLocalNumber: input.cellLocalNumber ?? null,
         cellWeightG: input.cellWeightG ?? null,
@@ -164,6 +180,7 @@ export const mockCellRepository: CellRepository = {
         ...stripUndefined(changes),
         // Immutable fields can never be changed through an update.
         id: current.id,
+        batchId: current.batchId,
         serialNumber: current.serialNumber,
         createdAt: current.createdAt,
         updatedAt: new Date().toISOString(),
