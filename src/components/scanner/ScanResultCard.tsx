@@ -7,10 +7,9 @@ import { Button } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Pill } from '@/components/ui/Pill';
 import { useToast } from '@/components/ui/Toast';
-import { appConfig } from '@/config/appConfig';
 import type { ScanResultView } from '@/hooks/useScanner';
+import { formatBatchName } from '@/models/batch';
 import { colors, radius, shadows } from '@/theme';
-import { formatSerial } from '@/utils/format';
 
 type Tone = 'success' | 'warning' | 'danger';
 
@@ -41,34 +40,34 @@ function toViewModel(result: ScanResultView): ViewModel {
       const { cell } = result;
       return {
         tone: 'success',
-        title: 'Cell Registered Successfully',
-        subtitle: `Saved to ${appConfig.storage.name}`,
+        title: 'Cell Found',
+        subtitle: 'Opening the inspection form',
         chip:
           cell.validationMode === 'development'
             ? { label: 'Dev validation', icon: 'science', tone: 'warning' }
             : { label: 'Verified', icon: 'verified', tone: 'success' },
-        banner: { icon: 'table-chart', text: `Record ${formatSerial(cell.serialNumber)} saved in ${appConfig.storage.name}`, tag: appConfig.storage.savedBadge },
-        leftLabel: 'GEN SERIAL',
-        leftValue: formatSerial(cell.serialNumber),
+        banner: {
+          icon: 'inventory-2',
+          text: `${cell.batchId ? formatBatchName(cell.batchId) : 'No batch'}${cell.manufacturer ? ` • ${cell.manufacturer}` : ''}`,
+          tag: 'FOUND',
+        },
+        leftLabel: 'BATCH',
+        leftValue: cell.batchId ? formatBatchName(cell.batchId).replace('Batch ', '') : '—',
         rightLabel: 'SCANNED CELL ID',
         rightValue: cell.batteryBarcode,
         rightCopyable: true,
         actionLabel: 'Scan Next Cell',
       };
     }
-    case 'duplicate':
+    case 'notFound':
       return {
         tone: 'warning',
-        title: 'Cell Already Registered',
-        subtitle: result.scope === 'session' ? 'Duplicate ID • Scanned earlier this session' : 'Duplicate Entry Detected • Write Skipped',
-        chip: { label: 'DUPLICATE', icon: 'priority-high', tone: 'warning' },
-        banner: {
-          icon: 'block',
-          text: result.serialNumber !== null ? `Record ${formatSerial(result.serialNumber)} Already Present • Write Skipped` : 'Already Present • Write Skipped',
-          tag: 'HALT',
-        },
-        leftLabel: 'MATCH SERIAL',
-        leftValue: result.serialNumber !== null ? formatSerial(result.serialNumber) : '—',
+        title: 'Cell Not Found',
+        subtitle: 'This barcode is not in the system • Nothing was saved',
+        chip: { label: 'NOT FOUND', icon: 'search-off', tone: 'warning' },
+        banner: { icon: 'block', text: 'No matching cell. Check the label, then scan again.', tag: 'HALT' },
+        leftLabel: 'STATUS',
+        leftValue: 'UNKNOWN',
         rightLabel: 'SCANNED CELL ID',
         rightValue: result.barcode,
         rightCopyable: true,
@@ -92,7 +91,7 @@ function toViewModel(result: ScanResultView): ViewModel {
     case 'error':
       return {
         tone: 'danger',
-        title: 'Registration Failed',
+        title: 'Lookup Failed',
         subtitle: 'Not confirmed • Scan the same cell again to retry',
         chip: { label: 'ERROR', icon: 'cancel', tone: 'danger' },
         banner: { icon: 'error-outline', text: result.message, tag: 'FAIL' },
@@ -110,7 +109,7 @@ function toViewModel(result: ScanResultView): ViewModel {
 export interface ScanResultCardProps {
   result: ScanResultView;
   onNext: () => void;
-  /** When set (successful registration), a bar shows the scanner will continue automatically after this many ms */
+  /** When set (cell found), a bar shows the scanner will continue automatically after this many ms */
   autoContinueMs?: number;
 }
 
@@ -136,7 +135,7 @@ function AutoContinueBar({ durationMs, color }: { durationMs: number; color: str
   );
 }
 
-/** 08 - Scanner feedback states (Success / Duplicate / Invalid / Error). */
+/** 08 - Scanner feedback states (Found / Not found / Invalid / Error). */
 export function ScanResultCard({ result, onNext, autoContinueMs }: ScanResultCardProps) {
   const toast = useToast();
   const vm = toViewModel(result);

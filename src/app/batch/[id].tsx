@@ -12,7 +12,6 @@ import { IconButton } from '@/components/ui/IconButton';
 import { KeyboardAvoider } from '@/components/ui/KeyboardAware';
 import { SearchBar } from '@/components/ui/SearchBar';
 import { LoadingState, MessageState } from '@/components/ui/StateViews';
-import { useAuth } from '@/context/AuthContext';
 import { useCells } from '@/hooks/useCells';
 import { formatBatchName } from '@/models/batch';
 import type { CellRecord } from '@/models/cell';
@@ -22,7 +21,6 @@ import { formatCount } from '@/utils/format';
 /** Cells in one batch (opened from All Batches). */
 export default function BatchScreen() {
   const router = useRouter();
-  const { canWrite } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
   const batchId = String(id);
   const { query, setQuery, manufacturer, setManufacturer, status: statusFilter, setStatus, filtersActive, clearAll, cells, total, state, error, refreshing, refresh, retry } = useCells(batchId);
@@ -108,9 +106,7 @@ export default function BatchScreen() {
             <MessageState
               icon="inventory-2"
               title="No cells in this batch"
-              message={canWrite ? 'Scan a battery cell to register it. It will appear in the newest batch.' : 'This batch has no cells yet.'}
-              actionLabel={canWrite ? 'Scan a cell' : undefined}
-              onAction={canWrite ? () => router.navigate('/(tabs)/scan') : undefined}
+              message="This batch has no cells yet."
             />
           )
         }

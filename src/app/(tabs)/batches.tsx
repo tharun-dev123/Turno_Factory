@@ -12,7 +12,6 @@ import { IconButton } from '@/components/ui/IconButton';
 import { SearchBar } from '@/components/ui/SearchBar';
 import { LoadingState, MessageState } from '@/components/ui/StateViews';
 import { TurnoLogo } from '@/components/ui/TurnoLogo';
-import { useAuth } from '@/context/AuthContext';
 import { useBatches } from '@/hooks/useBatches';
 import type { BatchSummary } from '@/models/batch';
 import { colors } from '@/theme';
@@ -21,7 +20,6 @@ import { formatCount } from '@/utils/format';
 /** All Batches: the list of batches with totals. Tapping a batch opens its cells. */
 export default function AllBatchesScreen() {
   const router = useRouter();
-  const { canWrite } = useAuth();
   const { query, setQuery, manufacturer, setManufacturer, filtersActive, clearAll, batches, stats, state, error, refreshing, refresh, retry } = useBatches();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const searching = query.trim().length > 0 || filtersActive;
@@ -111,9 +109,7 @@ export default function AllBatchesScreen() {
             <MessageState
               icon="inventory-2"
               title="No batches yet"
-              message={canWrite ? 'Scan a battery cell to register it. Its batch will appear here.' : 'No battery cells have been registered yet.'}
-              actionLabel={canWrite ? 'Scan a cell' : undefined}
-              onAction={canWrite ? () => router.navigate('/(tabs)/scan') : undefined}
+              message="No batches are available yet. They appear here once cells are added."
             />
           )
         }

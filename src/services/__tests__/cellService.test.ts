@@ -203,6 +203,20 @@ describe('cellService (mock data source)', () => {
     });
   });
 
+  describe('lookupScan', () => {
+    it('finds an existing cell by its barcode without creating anything', async () => {
+      const outcome = await svc.lookupScan('02KCBE516100DHG702113060');
+      expect(outcome).toMatchObject({ status: 'found', cell: { id: 'dummy-001', batchId: 'batch-001' } });
+      expect(await svc.listCells()).toHaveLength(20);
+    });
+
+    it('reports an unknown barcode as not found and an empty one as invalid, saving nothing', async () => {
+      expect(await svc.lookupScan('UNKNOWN-1')).toEqual({ status: 'not_found', barcode: 'UNKNOWN-1', rawPayload: 'UNKNOWN-1' });
+      expect(await svc.lookupScan('   ')).toMatchObject({ status: 'invalid' });
+      expect(await svc.listCells()).toHaveLength(20);
+    });
+  });
+
   describe('update', () => {
     it('updates editable fields and bumps updatedAt, leaving serial and barcode alone', async () => {
       const before = await svc.getCell('dummy-001');

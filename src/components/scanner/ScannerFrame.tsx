@@ -12,7 +12,7 @@ export type FrameSizeIndex = 0 | 1 | 2;
 export interface ScannerFrameProps {
   sizeIndex: FrameSizeIndex;
   status: ScannerStatus;
-  /** Text in the pill under the frame (state-specific, e.g. "REGISTERED #007") */
+  /** Text in the pill under the frame (state-specific, e.g. "CELL FOUND") */
   label: string;
 }
 
@@ -37,7 +37,7 @@ const STATUS_STYLES: Record<ScannerStatus, StatusStyle> = {
   ready: { accent: '#FFFFFF', inner: 'rgba(255,255,255,0.28)', tint: 'rgba(255,255,255,0.03)', icon: null, dot: colors.turnoOrange, laser: true },
   checking: { accent: colors.blue400, inner: 'rgba(96,165,250,0.45)', tint: 'rgba(59,130,246,0.10)', icon: null, dot: colors.blue400, laser: false },
   success: { accent: colors.emerald500, inner: 'rgba(16,185,129,0.6)', tint: 'rgba(16,185,129,0.22)', icon: 'check-circle', dot: colors.emerald500, laser: false },
-  duplicate: { accent: colors.amber500, inner: 'rgba(245,158,11,0.6)', tint: 'rgba(245,158,11,0.18)', icon: 'warning', dot: colors.amber500, laser: false },
+  notFound: { accent: colors.amber500, inner: 'rgba(245,158,11,0.6)', tint: 'rgba(245,158,11,0.18)', icon: 'warning', dot: colors.amber500, laser: false },
   invalid: { accent: colors.red600, inner: 'rgba(220,38,38,0.6)', tint: 'rgba(220,38,38,0.18)', icon: 'error', dot: colors.red600, laser: false },
   error: { accent: colors.red600, inner: 'rgba(220,38,38,0.6)', tint: 'rgba(220,38,38,0.18)', icon: 'cloud-off', dot: colors.red600, laser: false },
 };

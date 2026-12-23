@@ -39,6 +39,7 @@ export async function login(username: string, password: string): Promise<Session
 
 export async function logout(): Promise<void> {
   clearCellCache();
+  await authBackend.logout?.();
   await clearSession();
 }
 

@@ -1,11 +1,14 @@
 import { appConfig } from '@/config/appConfig';
 
 import type { AuthBackend, CellRepository } from './contracts';
+import { liveAuthBackend } from './live/liveAuthBackend';
+import { liveCellRepository } from './live/liveCellRepository';
 
 /**
  * SINGLE SELECTION POINT for the data source.
  *
- * - live: Python backend client. Not implemented yet; selecting it throws until the client is added.
+ * - live: CellOS backend. Sign-in is connected (`./live/liveAuthBackend`); cell data is not yet, so
+ *   `./live/liveCellRepository` fails every call with a clear message instead of showing mock data.
  * - mock: local dummy data (`./mock`). For development and tests only.
  *
  * The condition below is written with `__DEV__` and `process.env.EXPO_PUBLIC_DATA_MODE` inlined by Metro so
@@ -28,7 +31,7 @@ if (__DEV__ || process.env.EXPO_PUBLIC_DATA_MODE === 'mock') {
 }
 
 function select(): MockModules {
-  if (appConfig.dataMode === 'live') throw new Error('Live data mode is not implemented yet: the Python backend client has not been added.');
+  if (appConfig.dataMode === 'live') return { cell: liveCellRepository, auth: liveAuthBackend };
   if (!mock) throw new Error('Mock data mode is not available in this build.');
   return mock;
 }

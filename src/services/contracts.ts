@@ -39,4 +39,6 @@ export interface AuthTokenResult {
 export interface AuthBackend {
   /** Validate shared factory credentials. Throws AuthError when invalid. */
   login(username: string, password: string): Promise<AuthTokenResult>;
+  /** Tell the backend the user signed out (best effort; never throws). Optional: the mock has nothing to do. */
+  logout?(): Promise<void>;
 }

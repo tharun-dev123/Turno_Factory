@@ -1,14 +1,13 @@
 import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog';
-import { DetailSection } from '@/components/cells/DetailParts';
+import { DetailRow, DetailSection } from '@/components/cells/DetailParts';
 import { AppText } from '@/components/ui/AppText';
 import { BrandHeader } from '@/components/ui/BrandHeader';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import { KeyboardAvoider, KeyboardAwareScrollView, useKeyboardVisible } from '@/components/ui/KeyboardAware';
 import { Pill } from '@/components/ui/Pill';
@@ -16,9 +15,11 @@ import { SelectField } from '@/components/ui/SelectField';
 import { LoadingState, MessageState } from '@/components/ui/StateViews';
 import { TextField } from '@/components/ui/TextField';
 import { useToast } from '@/components/ui/Toast';
+import { appConfig } from '@/config/appConfig';
 import { useAuth } from '@/context/AuthContext';
 import { useCell } from '@/hooks/useCell';
 import { useCellForm, type CellFormValues } from '@/hooks/useCellForm';
+import { formatBatchName } from '@/models/batch';
 import { MAX_REMARKS_LENGTH, REMARKS_REQUIRED_STATUSES, VISUAL_INSPECTION_STATUSES, type CellRecord, type VisualInspectionStatus } from '@/models/cell';
 import { colors, radius } from '@/theme';
 import { formatSerial } from '@/utils/format';
@@ -62,12 +63,19 @@ function MeasurementField({ label, unit, field, values, errors, setField }: Meas
 }
 
 /** `latestVersion` is the newest version the app has seen. When it is ahead of `cell`, the form is out of date. */
-function EditForm({ cell, latestVersion, justRegistered }: { cell: CellRecord; latestVersion: number; justRegistered: boolean }) {
+function EditForm({ cell, latestVersion, justScanned }: { cell: CellRecord; latestVersion: number; justScanned: boolean }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
   const toast = useToast();
   const { values, setField, errors, formError, dirty, saving, save } = useCellForm(cell);
+  // The "Cell found" banner only confirms the scan, so it clears itself after a few seconds.
+  const [showFoundBanner, setShowFoundBanner] = useState(justScanned);
+  useEffect(() => {
+    if (!justScanned) return;
+    const timer = setTimeout(() => setShowFoundBanner(false), appConfig.scanner.messageDismissMs);
+    return () => clearTimeout(timer);
+  }, [justScanned]);
 
   const [discardOpen, setDiscardOpen] = useState(false);
 
@@ -117,20 +125,20 @@ function EditForm({ cell, latestVersion, justRegistered }: { cell: CellRecord; l
       </BrandHeader>
 
       <KeyboardAwareScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 24 }}>
-        {justRegistered ? (
+        {showFoundBanner ? (
           <View
             accessibilityRole="summary"
-            accessibilityLabel={`Cell ${formatSerial(cell.serialNumber)} registered. Enter the cell details.`}
-            testID="registered-banner"
+            accessibilityLabel="Cell found. Enter the inspection details."
+            testID="found-banner"
             style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, borderRadius: radius.lg, backgroundColor: colors.emerald50, borderWidth: 1, borderColor: colors.emerald200 }}
           >
             <Icon name="check-circle" size={22} color={colors.emerald700} />
             <View style={{ flex: 1 }}>
               <AppText variant="labelLg" color={colors.emerald700}>
-                Cell {formatSerial(cell.serialNumber)} registered
+                Cell found
               </AppText>
               <AppText variant="bodySm" color={colors.emerald700}>
-                Enter the cell details below, then save.
+                Check the details, enter the inspection values below, then save.
               </AppText>
             </View>
           </View>
@@ -154,17 +162,35 @@ function EditForm({ cell, latestVersion, justRegistered }: { cell: CellRecord; l
           </View>
         ) : null}
 
-        {/* Summary card (same layout as Cell Details) */}
-        <Card style={{ gap: 10, borderRadius: radius.xxl }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.xl, backgroundColor: colors.slate50, borderWidth: 1, borderColor: colors.slate200 }}>
-            <Icon name="battery-charging-full" size={24} color={colors.turnoOrange} />
-            <AppText variant="monoLg" numberOfLines={1} ellipsizeMode="middle" selectable style={{ flex: 1 }}>
-              {cell.batteryBarcode}
-            </AppText>
-          </View>
-        </Card>
+        {/* One card at the top with everything already known about the cell */}
+        <DetailSection title="Cell Details">
+          <DetailRow
+            icon="qr-code-2"
+            label="Battery barcode"
+            below={
+              <AppText variant="monoLg" numberOfLines={1} ellipsizeMode="middle" selectable>
+                {cell.batteryBarcode}
+              </AppText>
+            }
+          />
+          <DetailRow icon="inventory-2" label="Batch" value={<Pill label={cell.batchId ? formatBatchName(cell.batchId) : 'Not assigned'} tone="neutral" />} />
+          <DetailRow
+            icon="factory"
+            last
+            label="Manufacturer"
+            value={
+              cell.manufacturer ? (
+                <Pill label={cell.manufacturer} tone="neutral" />
+              ) : (
+                <AppText variant="bodySm" color={colors.slate400} style={{ fontFamily: 'Manrope_600SemiBold' }}>
+                  Not recorded
+                </AppText>
+              )
+            }
+          />
+        </DetailSection>
 
-        <DetailSection title="Cell Information">
+        <DetailSection title="Inspection Details">
           <View style={{ padding: 16, gap: 14 }}>
             <TextField
               label="Cell Local Number"
@@ -242,7 +268,7 @@ function EditForm({ cell, latestVersion, justRegistered }: { cell: CellRecord; l
 
 /** 05 - Edit Cell */
 export default function EditCellScreen() {
-  const { id, registered } = useLocalSearchParams<{ id: string; registered?: string }>();
+  const { id, scanned } = useLocalSearchParams<{ id: string; scanned?: string }>();
   const router = useRouter();
   const { status, canWrite } = useAuth();
   // Open instantly from the last known copy; the latest copy loads in the background.
@@ -266,7 +292,7 @@ export default function EditCellScreen() {
       ) : state === 'error' || !cell || !formCell ? (
         <MessageState tone="danger" icon="cloud-off" title="Could not load this cell" message={error ?? undefined} actionLabel="Retry" onAction={retry} />
       ) : (
-        <EditForm key={formCell.id} cell={formCell} latestVersion={cell.version} justRegistered={registered === '1'} />
+        <EditForm key={formCell.id} cell={formCell} latestVersion={cell.version} justScanned={scanned === '1'} />
       )}
     </View>
   );

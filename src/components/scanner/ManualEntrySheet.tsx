@@ -11,7 +11,7 @@ export interface ManualEntrySheetProps {
   visible: boolean;
   title?: string;
   submitLabel?: string;
-  /** Error from a previous attempt (for example "Already registered") */
+  /** Error from a previous attempt (for example "Cell not found") */
   error?: string | null;
   busy?: boolean;
   onSubmit: (text: string) => void;
@@ -30,7 +30,7 @@ export function ManualEntrySheet(props: ManualEntrySheetProps) {
 
 function ManualEntryBody({
   title = 'Enter Barcode Manually',
-  submitLabel = 'Register Cell',
+  submitLabel = 'Find Cell',
   error,
   busy,
   onSubmit,

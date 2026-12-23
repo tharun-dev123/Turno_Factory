@@ -12,12 +12,13 @@ export interface BatchListItemProps {
 }
 
 export function BatchListItem({ batch, onPress }: BatchListItemProps) {
-  const full = batch.cellCount >= batch.capacity;
+  const { tracksCapacity } = batch;
+  const full = tracksCapacity && batch.cellCount >= batch.capacity;
   const fill = Math.min(1, batch.cellCount / batch.capacity);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${batch.name}, ${batch.cellCount} of ${batch.capacity} cells`}
+      accessibilityLabel={tracksCapacity ? `${batch.name}, ${batch.cellCount} of ${batch.capacity} cells` : `${batch.name}, ${batch.cellCount} cells`}
       onPress={() => onPress(batch)}
       style={({ pressed }) => [
         {
@@ -55,12 +56,14 @@ export function BatchListItem({ batch, onPress }: BatchListItemProps) {
             {batch.name}
           </AppText>
           <AppText variant="labelMd" color={full ? colors.emerald600 : colors.slate600}>
-            {formatCount(batch.cellCount)} / {formatCount(batch.capacity)} cells
+            {tracksCapacity ? `${formatCount(batch.cellCount)} / ${formatCount(batch.capacity)} cells` : `${formatCount(batch.cellCount)} cells`}
           </AppText>
         </View>
-        <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.slate100, overflow: 'hidden' }}>
-          <View style={{ width: `${fill * 100}%`, height: 6, borderRadius: 3, backgroundColor: full ? colors.emerald600 : colors.turnoOrange }} />
-        </View>
+        {tracksCapacity ? (
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.slate100, overflow: 'hidden' }}>
+            <View style={{ width: `${fill * 100}%`, height: 6, borderRadius: 3, backgroundColor: full ? colors.emerald600 : colors.turnoOrange }} />
+          </View>
+        ) : null}
       </View>
 
       <Icon name="chevron-right" size={22} color={colors.slate300} />

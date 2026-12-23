@@ -77,10 +77,12 @@ export const appConfig = {
     /** Ignore the same payload for this long to avoid repeated processing */
     cooldownMs: 2500,
     /**
-     * After a successful registration the green result stays on screen this long, then the scanner continues
-     * automatically. Duplicates and errors always wait for the operator. 0 = always wait.
+     * After a cell is found the green result stays on screen this long, then the scanner continues
+     * automatically. 0 = always wait for the operator.
      */
     autoContinueMs: 1800,
+    /** "Not found", invalid and failed-lookup cards (and the Edit page's "Cell found" banner) disappear after this long */
+    messageDismissMs: 4000,
     /** Play a short sound on each scan result (in addition to vibration) */
     soundEnabled: true,
     /** Alignment hint under the frame. Text is config-driven until the real format is confirmed. */

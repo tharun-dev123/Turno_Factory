@@ -2,15 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { appConfig } from '@/config/appConfig';
 import type { CellRecord, ScanSource } from '@/models/cell';
-import { registerScan, validateBarcode } from '@/services/cellService';
+import { lookupScan, validateBarcode } from '@/services/cellService';
 import { getErrorMessage } from '@/services/errors';
 
 import type { ScanFeedbackKind } from './useScanFeedback';
 
-/** What the Scan screen shows after a code is processed (screen 08 states). */
+/** What the Scan screen shows after a code is processed (screen 08 states). `success` = the cell was found. */
 export type ScanResultView =
   | { kind: 'success'; cell: CellRecord }
-  | { kind: 'duplicate'; barcode: string; serialNumber: number | null; scope: 'session' | 'stored' }
+  | { kind: 'notFound'; barcode: string }
   | { kind: 'invalid'; message: string; rawPayload: string }
   | { kind: 'error'; message: string; rawPayload: string };
 
@@ -18,36 +18,33 @@ export type ScanResultView =
  * Visible scanner state, used to colour the frame:
  * ready (waiting for a code) -> checking (code detected, waiting for the backend) -> one of the results.
  */
-export type ScannerStatus = 'ready' | 'checking' | 'success' | 'duplicate' | 'invalid' | 'error';
+export type ScannerStatus = 'ready' | 'checking' | 'success' | 'notFound' | 'invalid' | 'error';
 
 export interface UseScannerOptions {
-  /** Called after a cell is registered (for counters and summaries) */
-  onRegistered?: (cell: CellRecord) => void;
   /** Vibration / sound hook */
   feedback?: (kind: ScanFeedbackKind) => void;
   /** Override for the auto-continue delay after a success (ms). Defaults to appConfig. 0 = wait for the operator */
   autoContinueMs?: number;
+  /** Override for how long a "not found" / invalid / error card stays (ms). Defaults to appConfig. 0 = until dismissed */
+  messageDismissMs?: number;
 }
 
 /**
- * Scan session logic: debounce, session-level duplicate detection, registration through cellService,
- * feedback, and pausing.
+ * Scan session logic: debounce, looking the code up through cellService, feedback, and pausing.
  *
  * While a code is being checked or a result is on screen the scanner is PAUSED: further camera reads are
  * ignored, so a successful result can never be overwritten by the same code being read again. After a success
- * the scanner continues on its own after `autoContinueMs`; duplicates and errors wait for the operator.
+ * the scanner continues on its own after `autoContinueMs`; "not found", invalid and error cards clear themselves
+ * after `messageDismissMs` (or sooner when the operator presses the button).
  */
 export function useScanner(options: UseScannerOptions = {}) {
-  const { onRegistered, feedback } = options;
+  const { feedback } = options;
   const autoContinueMs = options.autoContinueMs ?? appConfig.scanner.autoContinueMs;
+  const messageDismissMs = options.messageDismissMs ?? appConfig.scanner.messageDismissMs;
 
   const [result, setResult] = useState<ScanResultView | null>(null);
   const [processing, setProcessing] = useState(false);
   const [checkingPayload, setCheckingPayload] = useState<string | null>(null);
-  const [sessionCount, setSessionCount] = useState(0);
-
-  /** barcode -> serial number, for cells registered or found as duplicates in this session */
-  const sessionBarcodes = useRef(new Map<string, number>());
   const busy = useRef(false);
   const showingResult = useRef(false);
   const last = useRef<{ payload: string; at: number } | null>(null);
@@ -73,16 +70,17 @@ export function useScanner(options: UseScannerOptions = {}) {
       clearAutoTimer();
       showingResult.current = true;
       setResult(next);
-      if (next.kind === 'success' && autoContinueMs > 0) {
+      const delay = next.kind === 'success' ? autoContinueMs : messageDismissMs;
+      if (delay > 0) {
         autoTimer.current = setTimeout(() => {
           autoTimer.current = null;
           showingResult.current = false;
           setResult(null);
           if (last.current) last.current = { ...last.current, at: Date.now() };
-        }, autoContinueMs);
+        }, delay);
       }
     },
-    [autoContinueMs],
+    [autoContinueMs, messageDismissMs],
   );
 
   useEffect(() => clearAutoTimer, []);
@@ -112,32 +110,15 @@ export function useScanner(options: UseScannerOptions = {}) {
           return;
         }
 
-        // Session-level duplicate: reject immediately without contacting the data source.
-        const known = sessionBarcodes.current.get(check.barcode);
-        if (known !== undefined) {
-          feedback?.('warning');
-          show({ kind: 'duplicate', barcode: check.barcode, serialNumber: known, scope: 'session' });
-          return;
-        }
-
-        const outcome = await registerScan(rawPayload, source);
+        const outcome = await lookupScan(rawPayload);
         switch (outcome.status) {
-          case 'registered':
-            sessionBarcodes.current.set(outcome.cell.batteryBarcode, outcome.cell.serialNumber);
-            setSessionCount((n) => n + 1);
+          case 'found':
             feedback?.('success');
             show({ kind: 'success', cell: outcome.cell });
-            onRegistered?.(outcome.cell);
             break;
-          case 'duplicate':
-            if (outcome.existing) sessionBarcodes.current.set(outcome.barcode, outcome.existing.serialNumber);
+          case 'not_found':
             feedback?.('warning');
-            show({
-              kind: 'duplicate',
-              barcode: outcome.barcode,
-              serialNumber: outcome.existing?.serialNumber ?? null,
-              scope: 'stored',
-            });
+            show({ kind: 'notFound', barcode: outcome.barcode });
             break;
           case 'invalid':
             feedback?.('error');
@@ -155,7 +136,7 @@ export function useScanner(options: UseScannerOptions = {}) {
         setCheckingPayload(null);
       }
     },
-    [feedback, onRegistered, show],
+    [feedback, show],
   );
 
   const status: ScannerStatus = processing ? 'checking' : result ? result.kind : 'ready';
@@ -168,7 +149,6 @@ export function useScanner(options: UseScannerOptions = {}) {
     paused,
     processing,
     checkingPayload,
-    sessionCount,
     autoContinueMs,
     handleCode,
     dismissResult,

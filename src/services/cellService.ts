@@ -41,6 +41,15 @@ export type ScanOutcome =
   | { status: 'duplicate'; barcode: string; rawPayload: string; existing: CellRecord | null }
   | { status: 'invalid'; reason: BarcodeRejectReason; message: string; rawPayload: string };
 
+/**
+ * Result of scanning (or typing) a barcode. The backend already knows the cell, so a scan looks it up; it never
+ * creates a record.
+ */
+export type LookupOutcome =
+  | { status: 'found'; cell: CellRecord }
+  | { status: 'not_found'; barcode: string; rawPayload: string }
+  | { status: 'invalid'; reason: BarcodeRejectReason; message: string; rawPayload: string };
+
 const sortNewestFirst = (a: CellRecord, b: CellRecord) => b.serialNumber - a.serialNumber;
 
 // ---------------------------------------------------------------------------------------------
@@ -200,7 +209,7 @@ export interface BatchStats {
   totalBatches: number;
   /** Cells registered across all batches */
   totalCells: number;
-  /** Cells all batches can hold: batches x BATCH_CAPACITY (6 batches = 720) */
+  /** Cells all batches can hold: BATCH_CAPACITY per app batch (6 batches = 720); a pallet counts its own cells */
   totalCapacity: number;
 }
 
@@ -209,14 +218,18 @@ export function summarizeBatches(cells: CellRecord[]): BatchSummary[] {
   const groups = new Map<string, BatchSummary>();
   for (const cell of cells) {
     const id = cell.batchId ?? UNASSIGNED_BATCH_ID;
-    const group = groups.get(id) ?? { id, name: formatBatchName(id), cellCount: 0, capacity: BATCH_CAPACITY, lastUpdatedAt: cell.updatedAt, manufacturers: [] };
+    const tracksCapacity = batchSequence(id) !== null;
+    const group = groups.get(id) ?? { id, name: formatBatchName(id), cellCount: 0, capacity: BATCH_CAPACITY, tracksCapacity, lastUpdatedAt: cell.updatedAt, manufacturers: [] };
     group.cellCount += 1;
+    // A pallet (or the unassigned group) has no fixed size.
+    if (!tracksCapacity) group.capacity = group.cellCount;
     if (cell.manufacturer !== null && !group.manufacturers.includes(cell.manufacturer)) group.manufacturers.push(cell.manufacturer);
     if (cell.updatedAt > group.lastUpdatedAt) group.lastUpdatedAt = cell.updatedAt;
     groups.set(id, group);
   }
   const rank = (id: string) => (id === UNASSIGNED_BATCH_ID ? -1 : (batchSequence(id) ?? 0));
-  return [...groups.values()].sort((a, b) => rank(b.id) - rank(a.id));
+  // App batches: highest number first. Pallets have no number: most recently updated first.
+  return [...groups.values()].sort((a, b) => rank(b.id) - rank(a.id) || b.lastUpdatedAt.localeCompare(a.lastUpdatedAt) || a.id.localeCompare(b.id));
 }
 
 /**
@@ -246,7 +259,7 @@ export function cellsInBatch(cells: CellRecord[], batchId: string): CellRecord[]
 export async function getBatchesOverview(): Promise<{ batches: BatchSummary[]; stats: BatchStats }> {
   const all = await listCells();
   const batches = summarizeBatches(all);
-  return { batches, stats: { totalBatches: batches.length, totalCells: all.length, totalCapacity: batches.length * BATCH_CAPACITY } };
+  return { batches, stats: { totalBatches: batches.length, totalCells: all.length, totalCapacity: batches.reduce((sum, batch) => sum + batch.capacity, 0) } };
 }
 
 /** Most recently registered cell, or null when there are none. */
@@ -338,6 +351,18 @@ export async function registerScan(rawPayload: string, source: ScanSource): Prom
     }
     throw error;
   }
+}
+
+/**
+ * Look up a scanned (or manually entered) code. Reports the three expected results without throwing; network and
+ * unexpected errors still throw.
+ */
+export async function lookupScan(rawPayload: string): Promise<LookupOutcome> {
+  const check = checkScanPayload(rawPayload);
+  if (!check.ok) return { status: 'invalid', reason: check.reason, message: check.message, rawPayload };
+  const cell = await cellRepository.findByBarcode(check.barcode);
+  if (!cell) return { status: 'not_found', barcode: check.barcode, rawPayload };
+  return { status: 'found', cell: remember(cell) };
 }
 
 export async function updateCell(id: string, request: UpdateCellRequest): Promise<CellRecord> {

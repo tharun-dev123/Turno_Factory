@@ -17,6 +17,8 @@ export interface BatchSummary {
   name: string;
   cellCount: number;
   capacity: number;
+  /** True for app batches (`batch-001`), which fill up to `capacity`. False for a pallet, which has no fixed size: `capacity` then equals `cellCount`. */
+  tracksCapacity: boolean;
   /** ISO timestamp of the newest change to any cell in the batch */
   lastUpdatedAt: string;
   /** Manufacturers of the cells in this batch (cells without one are not listed) */

@@ -137,19 +137,38 @@ describe('Edit Cell screen', () => {
   });
 
   describe('right after a scan', () => {
-    it('shows a "registered" banner with the serial number when opened from the scanner', async () => {
-      testGlobals.__routeParams = { id: 'dummy-001', registered: '1' };
+    it('shows a "Cell found" banner when opened from the scanner', async () => {
+      testGlobals.__routeParams = { id: 'dummy-001', scanned: '1' };
       await renderScreen(<EditCellScreen />);
-      expect(await screen.findByTestId('registered-banner')).toBeTruthy();
-      expect(screen.getByText('Cell #001 registered')).toBeTruthy();
-      expect(screen.getByText('Enter the cell details below, then save.')).toBeTruthy();
+      expect(await screen.findByTestId('found-banner')).toBeTruthy();
+      expect(screen.getByText('Cell found')).toBeTruthy();
+      expect(screen.getByText('Check the details, enter the inspection values below, then save.')).toBeTruthy();
+    });
+
+    it('hides the "Cell found" banner by itself after 4 seconds', async () => {
+      testGlobals.__routeParams = { id: 'dummy-001', scanned: '1' };
+      await renderScreen(<EditCellScreen />);
+      expect(await screen.findByTestId('found-banner')).toBeTruthy();
+      await waitFor(() => expect(screen.queryByTestId('found-banner')).toBeNull(), { timeout: 6000 });
+      expect(screen.getByText('Cell Details')).toBeTruthy(); // the card itself stays
+    }, 15000);
+
+    it('shows the cell\'s existing details (barcode, batch and manufacturer) in one card above the inspection fields', async () => {
+      testGlobals.__routeParams = { id: 'dummy-001', scanned: '1' };
+      await renderScreen(<EditCellScreen />);
+      expect(await screen.findByText('Cell Details')).toBeTruthy();
+      expect(screen.getByText('Battery barcode')).toBeTruthy();
+      expect(screen.getByText('02KCBE516100DHG702113060')).toBeTruthy();
+      expect(screen.getByText('Batch 001')).toBeTruthy();
+      expect(screen.getByText('GREAT POWER 100')).toBeTruthy();
+      expect(screen.getByText('Inspection Details')).toBeTruthy();
     });
 
     it('does not show the banner when a cell is opened for editing from All Cells', async () => {
       testGlobals.__routeParams = { id: 'dummy-001' };
       await renderScreen(<EditCellScreen />);
       await screen.findByText('Edit Cell');
-      expect(screen.queryByTestId('registered-banner')).toBeNull();
+      expect(screen.queryByTestId('found-banner')).toBeNull();
     });
   });
 

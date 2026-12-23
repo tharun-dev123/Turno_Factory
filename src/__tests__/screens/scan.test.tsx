@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import ScanScreen from '@/app/(tabs)/scan';
 
 import { login, logout } from '@/services/authService';
-import { getCell } from '@/services/cellService';
+import { listCells } from '@/services/cellService';
 import { renderScreen, testGlobals } from '@/testUtils/renderScreen';
 
 /** Simulate the camera decoding a code. */
@@ -31,12 +31,11 @@ describe('Scan screen', () => {
     await login('Admin', 'admin@123');
   });
 
-  it('shows a read-only notice instead of the camera for a Viewer', async () => {
+  it('shows the camera for a Viewer too', async () => {
     await logout();
     await login('Viewer', 'viewer@123');
     await renderScreen(<ScanScreen />);
-    expect(await screen.findByText('Read-only access')).toBeTruthy();
-    expect(screen.queryByTestId('camera')).toBeNull();
+    expect(await screen.findByTestId('camera')).toBeTruthy();
   });
 
   it('shows the camera and the manual entry button', async () => {
@@ -45,53 +44,45 @@ describe('Scan screen', () => {
     expect(await screen.findByLabelText('Enter barcode manually')).toBeTruthy();
   });
 
-  it('registers a new code and opens that cell\'s Edit Cell page straight away', async () => {
+  it('finds an existing cell and opens its Edit Cell page straight away, without creating anything', async () => {
     await renderScreen(<ScanScreen />);
     await screen.findByTestId('camera');
-    await scan('BRAND-NEW-CELL-1');
+    await scan('02KCBE516100DHG702113060'); // dummy-001
     await waitFor(() => expect(testGlobals.__router.push).toHaveBeenCalledTimes(1));
-    expect(testGlobals.__router.push).toHaveBeenCalledWith({ pathname: '/cell/edit/[id]', params: { id: expect.any(String), registered: '1' } });
+    expect(testGlobals.__router.push).toHaveBeenCalledWith({ pathname: '/cell/edit/[id]', params: { id: 'dummy-001', scanned: '1' } });
 
-    // The cell really was registered (it is the one the Edit page was opened for), and no result card is left
-    // behind: the scanner is ready for the next scan when the operator comes back.
-    const { params } = testGlobals.__router.push.mock.calls[0][0] as { params: { id: string } };
-    const cell = await getCell(params.id);
-    expect(cell).toMatchObject({ batteryBarcode: 'BRAND-NEW-CELL-1', rawPayload: 'BRAND-NEW-CELL-1', visualInspectionStatus: 'Under Review', serialNumber: 21 });
-    expect(screen.queryByText('Cell Registered Successfully')).toBeNull();
+    // Nothing was registered, and no result card is left behind: the scanner is ready for the next scan.
+    expect((await listCells()).length).toBe(20);
+    expect(screen.queryByText('Cell Found')).toBeNull();
     expect(screen.getByTestId('scanner-frame-ready')).toBeTruthy();
     expect(typeof testGlobals.__cameraProps?.onBarcodeScanned).toBe('function');
   });
 
-  it('does not open the Edit page for a duplicate, an invalid code, or a failed registration', async () => {
+  it('shows "Cell Not Found" for an unknown barcode, saves nothing and does not open the Edit page', async () => {
     await renderScreen(<ScanScreen />);
     await screen.findByTestId('camera');
-    await scan('02KCBE516100DHG702113060'); // already stored
-    await screen.findByText('Cell Already Registered');
-    await fireEvent.press(screen.getByLabelText('Scan Next Cell'));
-    await scan('   '); // invalid
+    await scan('BRAND-NEW-CELL-1');
+    expect(await screen.findByText('Cell Not Found')).toBeTruthy();
+    expect(screen.getByText('BRAND-NEW-CELL-1')).toBeTruthy();
+    expect(testGlobals.__router.push).not.toHaveBeenCalled();
+    expect((await listCells()).length).toBe(20);
+  });
+
+  it('does not open the Edit page for an invalid code', async () => {
+    await renderScreen(<ScanScreen />);
+    await screen.findByTestId('camera');
+    await scan('   ');
     await screen.findByText('Invalid QR Code');
     expect(testGlobals.__router.push).not.toHaveBeenCalled();
   });
 
-  it('rejects a code already scanned in this session without a second write', async () => {
-    await renderScreen(<ScanScreen />);
-    await screen.findByTestId('camera');
-    await scan('SESSION-DUP-1');
-    await waitFor(() => expect(testGlobals.__router.push).toHaveBeenCalledTimes(1));
-
-    // The same cell scanned again after the cooldown is a session duplicate.
-    await afterCooldown(() => scan('SESSION-DUP-1'));
-    expect(await screen.findByText('Cell Already Registered')).toBeTruthy();
-    expect(screen.getByText(/Scanned earlier this session/)).toBeTruthy();
-  });
-
-  it('rejects a code that is already stored', async () => {
+  it('opens the same cell again when it is scanned a second time', async () => {
     await renderScreen(<ScanScreen />);
     await screen.findByTestId('camera');
     await scan('02KCBE516100DHG702113060');
-    expect(await screen.findByText('Cell Already Registered')).toBeTruthy();
-    expect(screen.getByText('MATCH SERIAL')).toBeTruthy();
-    expect(screen.getByText('#001')).toBeTruthy();
+    await waitFor(() => expect(testGlobals.__router.push).toHaveBeenCalledTimes(1));
+    await afterCooldown(() => scan('02KCBE516100DHG702113060'));
+    await waitFor(() => expect(testGlobals.__router.push).toHaveBeenCalledTimes(2));
   });
 
   it('shows Invalid QR Code for an empty payload and lets the operator retry', async () => {
@@ -103,14 +94,12 @@ describe('Scan screen', () => {
     await waitFor(() => expect(screen.queryByText('Invalid QR Code')).toBeNull());
   });
 
-  it('registers a manually entered barcode', async () => {
+  it('looks up a manually entered barcode and opens the cell', async () => {
     await renderScreen(<ScanScreen />);
     await fireEvent.press(await screen.findByLabelText('Enter barcode manually'));
-    await fireEvent.changeText(await screen.findByLabelText('Battery barcode'), 'MANUAL-ENTRY-9');
-    await fireEvent.press(screen.getByLabelText('Register Cell'));
-    await waitFor(() => expect(testGlobals.__router.push).toHaveBeenCalledWith({ pathname: '/cell/edit/[id]', params: { id: expect.any(String), registered: '1' } }));
-    const { params } = testGlobals.__router.push.mock.calls[0][0] as { params: { id: string } };
-    expect(await getCell(params.id)).toMatchObject({ batteryBarcode: 'MANUAL-ENTRY-9', rawPayload: null });
+    await fireEvent.changeText(await screen.findByLabelText('Battery barcode'), '02KCBE516100CHG702021596');
+    await fireEvent.press(screen.getByLabelText('Find Cell'));
+    await waitFor(() => expect(testGlobals.__router.push).toHaveBeenCalledWith({ pathname: '/cell/edit/[id]', params: { id: 'dummy-002', scanned: '1' } }));
   });
 
   describe('scanner states', () => {
@@ -120,12 +109,12 @@ describe('Scan screen', () => {
       expect(screen.getByLabelText('Scanner status: ALIGN QR CODE')).toBeTruthy();
     });
 
-    it('shows amber for a duplicate and red for an invalid code', async () => {
+    it('shows amber for a cell that is not found and red for an invalid code', async () => {
       await renderScreen(<ScanScreen />);
       await screen.findByTestId('camera');
-      await scan('02KCBE516100DHG702113060');
-      expect(await screen.findByTestId('scanner-frame-duplicate')).toBeTruthy();
-      expect(screen.getByLabelText('Scanner status: ALREADY REGISTERED #001')).toBeTruthy();
+      await scan('UNKNOWN-CELL-7');
+      expect(await screen.findByTestId('scanner-frame-notFound')).toBeTruthy();
+      expect(screen.getByLabelText('Scanner status: CELL NOT FOUND')).toBeTruthy();
       expect(screen.getByTestId('scan-result-header-warning')).toBeTruthy();
       expect(screen.queryByText('Continuing to the next scan automatically')).toBeNull();
 
@@ -138,46 +127,48 @@ describe('Scan screen', () => {
     it('pauses the camera while a result is on screen, so the result is not overwritten', async () => {
       await renderScreen(<ScanScreen />);
       await screen.findByTestId('camera');
-      await scan('02KCBE516100DHG702113060'); // already stored: a result stays on screen
-      await screen.findByText('Cell Already Registered');
+      await scan('UNKNOWN-CELL-7'); // not found: a result stays on screen
+      await screen.findByText('Cell Not Found');
       expect(testGlobals.__cameraProps?.onBarcodeScanned).toBeUndefined();
 
       // Even a late read of the same or another code must not change the result.
-      await afterCooldown(() => scan('02KCBE516100DHG702113060'));
-      await scan('PAUSE-OTHER');
-      expect(screen.getByText('Cell Already Registered')).toBeTruthy();
+      await afterCooldown(() => scan('UNKNOWN-CELL-7'));
+      await scan('02KCBE516100DHG702113060');
+      expect(screen.getByText('Cell Not Found')).toBeTruthy();
       expect(testGlobals.__router.push).not.toHaveBeenCalled();
     });
 
-    it('is ready again right after a registration, and waits for the operator after a duplicate', async () => {
+    it('is ready again right after a cell is found, and waits for the operator when it is not found', async () => {
       await renderScreen(<ScanScreen />);
       await screen.findByTestId('camera');
-      await scan('AUTO-1');
+      await scan('02KCBE516100DHG702113060');
       await waitFor(() => expect(testGlobals.__router.push).toHaveBeenCalledTimes(1));
       expect(screen.getByTestId('scanner-frame-ready')).toBeTruthy();
       expect(typeof testGlobals.__cameraProps?.onBarcodeScanned).toBe('function');
 
-      await scan('02KCBE516100DHG702113060');
-      await screen.findByText('Cell Already Registered');
+      await scan('UNKNOWN-CELL-7');
+      await screen.findByText('Cell Not Found');
       await new Promise((r) => setTimeout(r, 2200));
-      expect(screen.getByText('Cell Already Registered')).toBeTruthy();
+      expect(screen.getByText('Cell Not Found')).toBeTruthy();
     }, 15000);
 
-    it('counts today\'s registrations in the header', async () => {
+    it('clears a "not found" card by itself after 4 seconds', async () => {
       await renderScreen(<ScanScreen />);
-      const before = await screen.findByText(/^Today: \d+$/);
-      const start = Number(String(before.props.children).replace('Today: ', ''));
-      await scan('COUNT-1');
-      expect(await screen.findByText(`Today: ${start + 1}`)).toBeTruthy();
-    });
+      await screen.findByTestId('camera');
+      await scan('UNKNOWN-CELL-7');
+      await screen.findByText('Cell Not Found');
+      await waitFor(() => expect(screen.queryByText('Cell Not Found')).toBeNull(), { timeout: 6000 });
+      expect(screen.getByTestId('scanner-frame-ready')).toBeTruthy();
+      expect(typeof testGlobals.__cameraProps?.onBarcodeScanned).toBe('function');
+    }, 15000);
 
-    it('vibrates on detection and plays the success sound on a registration', async () => {
+    it('vibrates on detection and plays the success sound when a cell is found', async () => {
       const Haptics = jest.requireMock('expo-haptics');
       const players = (globalThis as unknown as { __audioPlayers: { play: jest.Mock }[] }).__audioPlayers;
       await renderScreen(<ScanScreen />);
       await screen.findByTestId('camera');
       players.forEach((p) => p.play.mockClear());
-      await scan('SOUND-1');
+      await scan('02KCBE516100DHG702113060');
       await waitFor(() => expect(Haptics.notificationAsync).toHaveBeenCalledWith('success'));
       expect(Haptics.impactAsync).toHaveBeenCalled();
       await waitFor(() => expect(players.some((p) => p.play.mock.calls.length > 0)).toBe(true));

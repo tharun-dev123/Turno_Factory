@@ -1,6 +1,5 @@
 import { appConfig } from '@/config/appConfig';
-import type { ScannerStatus, ScanResultView } from '@/hooks/useScanner';
-import { formatSerial } from '@/utils/format';
+import type { ScannerStatus } from '@/hooks/useScanner';
 
 const MAX_ID_IN_LABEL = 14;
 
@@ -10,21 +9,19 @@ function shortId(value: string): string {
 }
 
 /** Text for the pill under the scanner frame, per state. */
-export function scannerLabel(status: ScannerStatus, result: ScanResultView | null, checkingPayload: string | null): string {
+export function scannerLabel(status: ScannerStatus, checkingPayload: string | null): string {
   switch (status) {
     case 'ready':
       return appConfig.scanner.alignHint;
     case 'checking':
       return checkingPayload ? `CHECKING ${shortId(checkingPayload)}` : 'CHECKING…';
     case 'success':
-      return result?.kind === 'success' ? `REGISTERED ${formatSerial(result.cell.serialNumber)}` : 'REGISTERED';
-    case 'duplicate':
-      return result?.kind === 'duplicate' && result.serialNumber !== null
-        ? `ALREADY REGISTERED ${formatSerial(result.serialNumber)}`
-        : 'ALREADY REGISTERED';
+      return 'CELL FOUND';
+    case 'notFound':
+      return 'CELL NOT FOUND';
     case 'invalid':
       return 'INVALID QR CODE';
     case 'error':
-      return 'NOT SAVED • SCAN AGAIN';
+      return 'NOT CONFIRMED • SCAN AGAIN';
   }
 }
