@@ -3,7 +3,7 @@
  * so the list always matches the cells.
  */
 
-import type { Manufacturer } from './cell';
+import type { Manufacturer, VisualInspectionStatus } from './cell';
 
 /** Cells per full batch. A new cell goes into the newest batch until it holds this many. */
 export const BATCH_CAPACITY = 120;
@@ -23,6 +23,8 @@ export interface BatchSummary {
   lastUpdatedAt: string;
   /** Manufacturers of the cells in this batch (cells without one are not listed) */
   manufacturers: Manufacturer[];
+  /** Cells per visual inspection status (every status present, 0 when none) */
+  statusCounts: Record<VisualInspectionStatus, number>;
 }
 
 /** `makeBatchId(3)` -> `batch-003` */

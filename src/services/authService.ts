@@ -33,6 +33,7 @@ export async function login(username: string, password: string): Promise<Session
   }
   const result = await authBackend.login(user, pass);
   const session: Session = { token: result.token, username: result.username, role: normalizeRole(result.role), expiresAt: result.expiresAt };
+  if (result.apiToken) session.apiToken = result.apiToken;
   await writeSession(session);
   return session;
 }

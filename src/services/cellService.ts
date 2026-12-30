@@ -10,6 +10,7 @@ import type {
   UpdateCellInput,
   VisualInspectionStatus,
 } from '@/models/cell';
+import { VISUAL_INSPECTION_STATUSES } from '@/models/cell';
 import { normalizeText, validateEditableFields } from '@/utils/validators';
 import { checkScanPayload, type BarcodeCheckResult, type BarcodeRejectReason } from '@/validation/barcodeValidation';
 
@@ -34,6 +35,8 @@ export interface UpdateCellRequest extends Partial<EditableCellFields> {
   newBarcode?: { rawPayload: string; source: ScanSource };
   /** The `version` of the cell as loaded. A stale version is rejected with a ConflictError. */
   expectedVersion?: number;
+  /** Why already-recorded measurements are being replaced (see UpdateCellInput.changeReason). */
+  changeReason?: string;
 }
 
 export type ScanOutcome =
@@ -133,6 +136,10 @@ export async function getCell(id: string): Promise<CellRecord> {
   return remember(cell);
 }
 
+/** True when the live backend stores this cell's measurements as its arrival values (they come from the app). */
+export const measurementsAreArrivalValues = true;
+
+
 /**
  * Case-insensitive partial match on barcode or serial number (`#001`, `001`, `1`). Pure and synchronous, so a
  * screen that already holds the list can search it without another request.
@@ -213,14 +220,20 @@ export interface BatchStats {
   totalCapacity: number;
 }
 
+/** Every visual inspection status at 0. */
+function emptyStatusCounts(): Record<VisualInspectionStatus, number> {
+  return Object.fromEntries(VISUAL_INSPECTION_STATUSES.map((status) => [status, 0])) as Record<VisualInspectionStatus, number>;
+}
+
 /** Groups cells by batch. Newest batch first; cells without a batch are listed last as "Unassigned". Pure and synchronous. */
 export function summarizeBatches(cells: CellRecord[]): BatchSummary[] {
   const groups = new Map<string, BatchSummary>();
   for (const cell of cells) {
     const id = cell.batchId ?? UNASSIGNED_BATCH_ID;
     const tracksCapacity = batchSequence(id) !== null;
-    const group = groups.get(id) ?? { id, name: formatBatchName(id), cellCount: 0, capacity: BATCH_CAPACITY, tracksCapacity, lastUpdatedAt: cell.updatedAt, manufacturers: [] };
+    const group = groups.get(id) ?? { id, name: formatBatchName(id), cellCount: 0, capacity: BATCH_CAPACITY, tracksCapacity, lastUpdatedAt: cell.updatedAt, manufacturers: [], statusCounts: emptyStatusCounts() };
     group.cellCount += 1;
+    group.statusCounts[cell.visualInspectionStatus] += 1;
     // A pallet (or the unassigned group) has no fixed size.
     if (!tracksCapacity) group.capacity = group.cellCount;
     if (cell.manufacturer !== null && !group.manufacturers.includes(cell.manufacturer)) group.manufacturers.push(cell.manufacturer);
@@ -366,7 +379,7 @@ export async function lookupScan(rawPayload: string): Promise<LookupOutcome> {
 }
 
 export async function updateCell(id: string, request: UpdateCellRequest): Promise<CellRecord> {
-  const { newBarcode, expectedVersion, ...fields } = request;
+  const { newBarcode, expectedVersion, changeReason, ...fields } = request;
   const normalized = normalizeFields(fields);
 
   const fieldErrors = validateEditableFields(normalized);
@@ -376,6 +389,8 @@ export async function updateCell(id: string, request: UpdateCellRequest): Promis
 
   const input: UpdateCellInput = { ...normalized };
   if (expectedVersion !== undefined) input.expectedVersion = expectedVersion;
+  const reason = normalizeText(changeReason);
+  if (reason) input.changeReason = reason;
   if (newBarcode) {
     const check = checkScanPayload(newBarcode.rawPayload);
     if (!check.ok) throw new ValidationError(check.message, { batteryBarcode: check.message });

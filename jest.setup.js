@@ -1,6 +1,5 @@
-// Jest setup: in-memory AsyncStorage and SecureStore, and instant mock latency.
-// Tests run on the small 20-cell seed (2 batches); the full 8-batch demo seed is checked in its own test.
-process.env.EXPO_PUBLIC_MOCK_SEED = 'basic';
+// Jest setup: in-memory AsyncStorage and SecureStore.
+process.env.EXPO_PUBLIC_API_URL = 'https://api.test';
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -18,11 +17,6 @@ jest.mock('expo-secure-store', () => {
     }),
   };
 });
-
-jest.mock('./src/services/mock/mockConfig', () => ({
-  ...jest.requireActual('./src/services/mock/mockConfig'),
-  mockDelay: jest.fn(async () => undefined),
-}));
 
 // ---- UI test mocks (native modules and router) ----
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);

@@ -8,7 +8,6 @@ import { BrandHeader } from '@/components/ui/BrandHeader';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { Pill } from '@/components/ui/Pill';
 import { useToast } from '@/components/ui/Toast';
 import { TurnoLogo } from '@/components/ui/TurnoLogo';
 import { appConfig } from '@/config/appConfig';
@@ -80,8 +79,8 @@ export default function SettingsScreen() {
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
         <Card style={{ borderRadius: radius.xxl, paddingVertical: 8 }}>
           <InfoRow icon="badge" label="Signed in as" value={session?.username ?? '—'} />
-          <InfoRow icon="lock-outline" label="Access" value={role === 'admin' ? 'Admin (full access)' : 'Viewer (read-only)'} />
-          <InfoRow icon="storage" label="Data source" value={`${appConfig.storage.name} (${appConfig.dataMode})`} />
+          <InfoRow icon="lock-outline" label="Access" value={role === 'admin' ? 'Admin' : 'Viewer'} />
+          <InfoRow icon="storage" label="Data source" value={appConfig.storage.name} />
         </Card>
 
         <Card style={{ gap: 4, borderRadius: radius.xxl }}>
@@ -105,10 +104,9 @@ export default function SettingsScreen() {
                 Application Version
               </AppText>
               <AppText variant="monoMd" color={colors.text} style={{ fontSize: 13.5 }}>
-                v{appConfig.version}-{appConfig.environmentLabel.toLowerCase()} (Build {appConfig.buildNumber})
+                v{appConfig.version}
               </AppText>
             </View>
-            <Pill label={appConfig.environmentLabel} tone="neutral" square />
           </View>
 
           <View style={{ height: 1, backgroundColor: colors.slate100, marginVertical: 12 }} />

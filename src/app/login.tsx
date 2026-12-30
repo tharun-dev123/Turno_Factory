@@ -15,9 +15,6 @@ import { useAuth } from '@/context/AuthContext';
 import { getErrorMessage, ValidationError } from '@/services/errors';
 import { colors, radius } from '@/theme';
 
-/** The live backend signs in with a work email; the mock uses a short username. */
-const USES_EMAIL = appConfig.dataMode === 'live';
-
 /** 02 - Operator Login */
 export default function LoginScreen() {
   const router = useRouter();
@@ -75,16 +72,16 @@ export default function LoginScreen() {
 
           <Card style={{ gap: 16, borderRadius: radius.xxl }}>
             <TextField
-              label={USES_EMAIL ? 'Email' : 'Username'}
+              label={'Email'}
               icon="person"
-              placeholder={USES_EMAIL ? 'Enter your work email' : 'Enter factory username'}
+              placeholder={'Enter your work email'}
               value={username}
               onChangeText={setUsername}
               autoCapitalize="none"
               autoCorrect={false}
-              autoComplete={USES_EMAIL ? 'email' : 'username'}
-              textContentType={USES_EMAIL ? 'emailAddress' : 'username'}
-              keyboardType={USES_EMAIL ? 'email-address' : 'default'}
+              autoComplete={'email'}
+              textContentType={'emailAddress'}
+              keyboardType={'email-address'}
               returnKeyType="next"
               submitBehavior="submit" // keep the keyboard open while moving to the password field
               onSubmitEditing={() => passwordRef.current?.focus()}

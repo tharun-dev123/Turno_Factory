@@ -34,8 +34,8 @@ export interface UseScannerOptions {
  *
  * While a code is being checked or a result is on screen the scanner is PAUSED: further camera reads are
  * ignored, so a successful result can never be overwritten by the same code being read again. After a success
- * the scanner continues on its own after `autoContinueMs`; "not found", invalid and error cards clear themselves
- * after `messageDismissMs` (or sooner when the operator presses the button).
+ * the scanner continues on its own after `autoContinueMs`; invalid and error cards clear themselves
+ * after `messageDismissMs` (or sooner when the operator presses the button). "Not found" stays until the button is pressed.
  */
 export function useScanner(options: UseScannerOptions = {}) {
   const { feedback } = options;
@@ -70,7 +70,8 @@ export function useScanner(options: UseScannerOptions = {}) {
       clearAutoTimer();
       showingResult.current = true;
       setResult(next);
-      const delay = next.kind === 'success' ? autoContinueMs : messageDismissMs;
+      // "Not found" stays until the operator presses the button; the other cards clear themselves.
+      const delay = next.kind === 'success' ? autoContinueMs : next.kind === 'notFound' ? 0 : messageDismissMs;
       if (delay > 0) {
         autoTimer.current = setTimeout(() => {
           autoTimer.current = null;

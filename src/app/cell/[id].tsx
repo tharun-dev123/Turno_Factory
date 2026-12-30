@@ -20,7 +20,7 @@ import { useCell } from '@/hooks/useCell';
 import { deleteCell } from '@/services/cellService';
 import { getErrorMessage, NotFoundError } from '@/services/errors';
 import { colors, radius } from '@/theme';
-import { formatSerial } from '@/utils/format';
+import { formatSerial, gramsToKg } from '@/utils/format';
 
 /** 04 - Cell Details */
 export default function CellDetailsScreen() {
@@ -166,10 +166,9 @@ export default function CellDetailsScreen() {
                   )
                 }
               />
-              <DetailRow icon="scale" label="Cell Weight" value={<MeasurementValue value={cell.cellWeightG} unit="g" />} />
+              <DetailRow icon="scale" label="Cell Weight" value={<MeasurementValue value={gramsToKg(cell.cellWeightG)} unit="kg" />} />
               <DetailRow icon="bolt" label="Cell Voltage (OCV)" value={<MeasurementValue value={cell.cellVoltageV} unit="V" />} />
               <DetailRow icon="graphic-eq" label="ACIR (1kHz)" value={<MeasurementValue value={cell.acirMohm} unit="mΩ" />} />
-              <DetailRow icon="battery-full" label="0.5C DCh capacities" value={<MeasurementValue value={cell.dischargeCapacity05CAh} unit="Ah" />} />
               <DetailRow icon="speed" label="DCIR @20%" value={<MeasurementValue value={cell.dcir20Mohm} unit="mΩ" />} />
               <DetailRow icon="speed" label="DCIR @50%" value={<MeasurementValue value={cell.dcir50Mohm} unit="mΩ" />} />
               <DetailRow icon="speed" last label="DCIR @90%" value={<MeasurementValue value={cell.dcir90Mohm} unit="mΩ" />} />

@@ -7,31 +7,15 @@
  * backend, never here.
  */
 
-export type DataMode = 'mock' | 'live';
-
 /**
- * `EXPO_PUBLIC_DATA_MODE` must be "live" or "mock".
- * When it is missing, development builds default to mock, but release builds (preview/production APKs)
- * refuse to start so they can never silently fall back to mock data.
+ * The URL must be an https:// base URL with no query or fragment.
+ * `allowHttp` (development builds only, e.g. Expo Go on the office Wi-Fi) also accepts http://, so the app can call
+ * a local CellOS directly (`http://<Mac IP>:8000`). Release builds always require https://.
  */
-export function resolveDataMode(raw: string | undefined, isDev: boolean): DataMode {
-  const value = (raw ?? '').trim();
-  if (value === 'mock' || value === 'live') return value;
-  if (value === '') {
-    if (isDev) return 'mock';
-    throw new Error(
-      'EXPO_PUBLIC_DATA_MODE is not set. Release builds must set it to "live" (or "mock" for an explicit test build).',
-    );
-  }
-  throw new Error(`EXPO_PUBLIC_DATA_MODE must be "live" or "mock" (received "${value}").`);
-}
-
-/** Returns '' in mock mode. In live mode the URL must be an https:// base URL with no query or fragment. */
-export function resolveApiBaseUrl(raw: string | undefined, mode: DataMode): string {
-  if (mode === 'mock') return '';
+export function resolveApiBaseUrl(raw: string | undefined, { allowHttp = false }: { allowHttp?: boolean } = {}): string {
   const value = (raw ?? '').trim();
   if (value === '') {
-    throw new Error('EXPO_PUBLIC_API_URL is not set. Live builds need the backend base URL.');
+    throw new Error('EXPO_PUBLIC_API_URL is not set. The app needs the backend base URL.');
   }
   let parsed: URL;
   try {
@@ -39,8 +23,13 @@ export function resolveApiBaseUrl(raw: string | undefined, mode: DataMode): stri
   } catch {
     throw new Error('EXPO_PUBLIC_API_URL must be a valid https:// base URL.');
   }
-  if (parsed.protocol !== 'https:' || parsed.search !== '' || parsed.hash !== '') {
-    throw new Error('EXPO_PUBLIC_API_URL must be an https:// base URL without a query or fragment.');
+  const schemeOk = parsed.protocol === 'https:' || (allowHttp && parsed.protocol === 'http:');
+  if (!schemeOk || parsed.search !== '' || parsed.hash !== '') {
+    throw new Error(
+      allowHttp
+        ? 'EXPO_PUBLIC_API_URL must be an http:// or https:// base URL without a query or fragment.'
+        : 'EXPO_PUBLIC_API_URL must be an https:// base URL without a query or fragment.',
+    );
   }
   return value.replace(/\/+$/, '');
 }

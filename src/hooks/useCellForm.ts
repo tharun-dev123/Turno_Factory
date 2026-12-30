@@ -3,11 +3,13 @@ import { useCallback, useMemo, useState } from 'react';
 import type { CellRecord, EditableFieldKey, ScanSource, VisualInspectionStatus } from '@/models/cell';
 import { updateCell, type UpdateCellRequest } from '@/services/cellService';
 import { getErrorMessage, ValidationError } from '@/services/errors';
+import { gramsToKg, kgToGrams } from '@/utils/format';
 import { FIELD_LABELS, formatNumberInput, parseNumberInput } from '@/utils/validators';
 
 /** Form values: numbers are edited as text so partial input like "3." is possible. */
 export interface CellFormValues {
   cellLocalNumber: string;
+  /** Typed in kilograms (the record keeps grams; converted on save). */
   cellWeightG: string;
   cellVoltageV: string;
   acirMohm: string;
@@ -25,7 +27,7 @@ export interface PendingBarcode {
 function toFormValues(cell: CellRecord): CellFormValues {
   return {
     cellLocalNumber: cell.cellLocalNumber ?? '',
-    cellWeightG: formatNumberInput(cell.cellWeightG),
+    cellWeightG: formatNumberInput(gramsToKg(cell.cellWeightG)),
     cellVoltageV: formatNumberInput(cell.cellVoltageV),
     acirMohm: formatNumberInput(cell.acirMohm),
     dischargeCapacity05CAh: formatNumberInput(cell.dischargeCapacity05CAh),
@@ -37,7 +39,7 @@ function toFormValues(cell: CellRecord): CellFormValues {
 const normalizeForCompare = (values: CellFormValues) => JSON.stringify({ ...values, cellLocalNumber: values.cellLocalNumber.trim(), remarks: values.remarks.trim() });
 
 /** Numeric fields shown on the Edit Cell screen. Fields not listed here are left unchanged on save. */
-const EDIT_NUMERIC_FIELDS: readonly EditableFieldKey[] = ['cellWeightG', 'cellVoltageV', 'acirMohm', 'dischargeCapacity05CAh'];
+const EDIT_NUMERIC_FIELDS: readonly EditableFieldKey[] = ['cellWeightG', 'cellVoltageV', 'acirMohm'];
 
 /** State + save logic for the Edit Cell screen. Saves only through cellService. */
 export function useCellForm(cell: CellRecord) {
@@ -77,7 +79,7 @@ export function useCellForm(cell: CellRecord) {
       if (parsed !== null && Number.isNaN(parsed)) {
         nextErrors[key] = `${FIELD_LABELS[key as EditableFieldKey]} must be a number.`;
       } else {
-        (request as Record<string, unknown>)[key] = parsed;
+        (request as Record<string, unknown>)[key] = key === 'cellWeightG' && parsed !== null ? kgToGrams(parsed) : parsed;
       }
     }
     if (Object.keys(nextErrors).length > 0) {

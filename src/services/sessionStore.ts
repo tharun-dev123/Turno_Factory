@@ -19,6 +19,11 @@ export interface Session {
   role: SessionRole;
   /** ISO timestamp */
   expiresAt: string;
+  /**
+   * Bearer token for the CellOS arrival app API (saving arrival values). Missing when the account may not record
+   * arrivals, or on the mock backend.
+   */
+  apiToken?: string;
 }
 
 const SESSION_KEY = 'turno.session.v1';
@@ -83,6 +88,12 @@ export async function readSession(): Promise<Session | null> {
 
 export async function getAccessToken(): Promise<string | null> {
   return (await readSession())?.token ?? null;
+}
+
+/** The arrival app API's Bearer token, or null when signed out or the account has none. */
+export async function getApiToken(): Promise<string | null> {
+  const token = (await readSession())?.apiToken;
+  return typeof token === 'string' && token !== '' ? token : null;
 }
 
 // ---- Session-expired notifications (the backend rejected the token) ----

@@ -9,17 +9,13 @@
       "android": {
         "buildType": "apk"
       },
-      "env": {
-        "EXPO_PUBLIC_DATA_MODE": "live"
-      }
+      "env": {}
     },
     "production": {
       "android": {
         "buildType": "app-bundle"
       },
-      "env": {
-        "EXPO_PUBLIC_DATA_MODE": "live"
-      }
+      "env": {}
     }
   },
   "submit": {

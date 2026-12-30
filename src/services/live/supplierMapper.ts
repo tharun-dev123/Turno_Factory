@@ -42,16 +42,16 @@ export function manufacturerForMake(make: string): Manufacturer | null {
   return MAKE_TO_MANUFACTURER[make.trim().toUpperCase()] ?? null;
 }
 
-/** Backend inspection status -> app status. Accepted = Good; Pending and anything unknown = Under Review. */
+/** Backend inspection status -> app status. Pending, Review, Accepted and Rejected map one to one; empty and anything unknown = Pending. */
 export function mapInspectionStatus(value: unknown): VisualInspectionStatus {
   switch (typeof value === 'string' ? value.trim().toLowerCase() : '') {
     case 'accepted':
-    case 'good':
-      return 'Good';
+      return 'Accepted';
     case 'rejected':
       return 'Rejected';
-    case 'damaged':
-      return 'Damaged';
+    case 'review':
+      return 'Review';
+    case 'pending':
     default:
       return DEFAULT_VISUAL_STATUS;
   }

@@ -21,6 +21,7 @@ import { useCell } from '@/hooks/useCell';
 import { useCellForm, type CellFormValues } from '@/hooks/useCellForm';
 import { formatBatchName } from '@/models/batch';
 import { MAX_REMARKS_LENGTH, REMARKS_REQUIRED_STATUSES, VISUAL_INSPECTION_STATUSES, type CellRecord, type VisualInspectionStatus } from '@/models/cell';
+import { measurementsAreArrivalValues } from '@/services/cellService';
 import { colors, radius } from '@/theme';
 import { formatSerial } from '@/utils/format';
 
@@ -39,9 +40,11 @@ interface MeasurementFieldProps {
   values: CellFormValues;
   errors: Record<string, string>;
   setField: <K extends keyof CellFormValues>(key: K, value: CellFormValues[K]) => void;
+  /** False for a value the backend sets itself (shown, not editable). */
+  editable?: boolean;
 }
 
-function MeasurementField({ label, unit, field, values, errors, setField }: MeasurementFieldProps) {
+function MeasurementField({ label, unit, field, values, errors, setField, editable = true }: MeasurementFieldProps) {
   return (
     <View style={{ padding: 12, gap: 8, borderRadius: radius.xl, backgroundColor: colors.slate50, borderWidth: 1, borderColor: colors.slate100 }}>
       <AppText variant="bodyMd" color={colors.slate700} style={{ fontFamily: 'Manrope_600SemiBold' }}>
@@ -55,6 +58,7 @@ function MeasurementField({ label, unit, field, values, errors, setField }: Meas
         right={<Unit text={unit} />}
         error={errors[field]}
         placeholder="Not recorded"
+        editable={editable}
         accessibilityLabel={label}
         returnKeyType="done"
       />
@@ -200,14 +204,15 @@ function EditForm({ cell, latestVersion, justScanned }: { cell: CellRecord; late
               value={values.cellLocalNumber}
               onChangeText={(text) => setField('cellLocalNumber', text)}
               placeholder="Not recorded"
+              // Live: the cell number is assigned by CellOS at upload.
+              editable={!measurementsAreArrivalValues}
               error={errors.cellLocalNumber}
               right={<Icon name="grid-view" size={20} color={colors.slate400} />}
             />
 
-            <MeasurementField label="Cell Weight" unit="g" field="cellWeightG" values={values} errors={errors} setField={setField} />
+            <MeasurementField label="Cell Weight" unit="kg" field="cellWeightG" values={values} errors={errors} setField={setField} />
             <MeasurementField label="Cell Voltage (OCV)" unit="V" field="cellVoltageV" values={values} errors={errors} setField={setField} />
             <MeasurementField label="ACIR (1kHz)" unit="mΩ" field="acirMohm" values={values} errors={errors} setField={setField} />
-            <MeasurementField label="0.5C DCh capacities" unit="Ah" field="dischargeCapacity05CAh" values={values} errors={errors} setField={setField} />
           </View>
         </DetailSection>
 

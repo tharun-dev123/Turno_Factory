@@ -6,15 +6,12 @@ import { join, relative, sep } from 'node:path';
 const root = new URL('../src', import.meta.url).pathname;
 
 const FORBIDDEN_OUTSIDE_SERVICES = [
-  { test: /services\/mock/, why: 'mock data layer' },
   { test: /services\/repository/, why: 'data-source selection point' },
   { test: /services\/contracts/, why: 'data-source contracts' },
   { test: /['"]@react-native-async-storage\/async-storage['"]/, why: 'raw local storage' },
   { test: /['"]expo-secure-store['"]/, why: 'raw secure storage' },
   { test: /@\/validation\//, why: 'barcode validators (use cellService)' },
 ];
-
-const MOCK_IMPORT = /from\s+['"][^'"]*\/mock(\/[^'"]*)?['"]/;
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -38,9 +35,6 @@ for (const file of files) {
       for (const rule of FORBIDDEN_OUTSIDE_SERVICES) {
         if (rule.test.test(line)) problems.push(`${rel}: forbidden import of ${rule.why}\n    ${line.trim()}`);
       }
-    }
-    if (inServices && !rel.startsWith('services/mock/') && rel !== 'services/repository.ts' && MOCK_IMPORT.test(line)) {
-      problems.push(`${rel}: only services/repository.ts may import the mock layer\n    ${line.trim()}`);
     }
   }
 }

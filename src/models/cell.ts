@@ -11,13 +11,17 @@ export type SyncStatus = 'synced' | 'pending' | 'error';
 /** Display-only statuses (not editable; the factory has not defined this workflow yet). */
 export type QcStatus = 'passed' | 'failed' | 'pending';
 
-/** Visual inspection result. Every cell has exactly one. Only an Admin (the reviewer) can change it. */
-export const VISUAL_INSPECTION_STATUSES = ['Good', 'Damaged', 'Under Review', 'Rejected'] as const;
+/**
+ * Visual inspection result (same four values as the backend's inspection_status). Every cell has exactly one.
+ * Pending: not measured on arrival yet (default after upload). Review: needs checking. Accepted. Rejected.
+ * Only an Admin (the reviewer) can change it.
+ */
+export const VISUAL_INSPECTION_STATUSES = ['Pending', 'Review', 'Accepted', 'Rejected'] as const;
 export type VisualInspectionStatus = (typeof VISUAL_INSPECTION_STATUSES)[number];
 /** New cells start here. */
-export const DEFAULT_VISUAL_STATUS: VisualInspectionStatus = 'Under Review';
+export const DEFAULT_VISUAL_STATUS: VisualInspectionStatus = 'Pending';
 /** These statuses need an explanation in Remarks. */
-export const REMARKS_REQUIRED_STATUSES: readonly VisualInspectionStatus[] = ['Damaged', 'Rejected'];
+export const REMARKS_REQUIRED_STATUSES: readonly VisualInspectionStatus[] = ['Rejected'];
 export const MAX_REMARKS_LENGTH = 500;
 
 /** The cell manufacturers an admin can pick from (exact text, same list as the backend). */
@@ -42,11 +46,11 @@ export interface EditableCellFields {
   dcir50Mohm: number | null;
   /** Milliohms @ 90% SOC */
   dcir90Mohm: number | null;
-  /** Visual inspection result (never null: new cells are `Under Review`) */
+  /** Visual inspection result (never null: new cells are `Pending`) */
   visualInspectionStatus: VisualInspectionStatus;
   /** Who made the cell. Empty until an admin chooses one */
   manufacturer: Manufacturer | null;
-  /** Reviewer's note. Required when the status is Damaged or Rejected */
+  /** Reviewer's note. Required when the status is Rejected */
   remarks: string | null;
 }
 
@@ -97,6 +101,11 @@ export interface UpdateCellInput extends Partial<EditableCellFields> {
   validationMode?: ValidationMode;
   /** The `version` the editor loaded. A mismatch is rejected as a conflict. */
   expectedVersion?: number;
+  /**
+   * Why already-recorded arrival values are being replaced (live backend: required then, kept in its History).
+   * Not stored on the cell.
+   */
+  changeReason?: string;
   /** Idempotency key for safe retries */
   requestId?: string;
 }

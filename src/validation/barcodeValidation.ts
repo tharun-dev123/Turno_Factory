@@ -1,7 +1,6 @@
 import { appConfig } from '@/config/appConfig';
 import type { ValidationMode } from '@/models/cell';
 
-import { developmentBarcodeValidator } from './developmentBarcodeValidator';
 import { productionBarcodeValidator } from './productionBarcodeValidator';
 import type { PayloadRejectReason } from './payloadChecks';
 import { serverBarcodeValidator } from './serverBarcodeValidator';
@@ -9,7 +8,7 @@ import { serverBarcodeValidator } from './serverBarcodeValidator';
 /**
  * Barcode parsing + validation.
  *
- * Development validation (mock mode only) and production validation are separate units.
+ * Server validation and production validation are separate units.
  * The real QR payload structure is still unconfirmed, so nothing here assumes a fixed length or format.
  */
 
@@ -41,14 +40,8 @@ export interface BarcodeValidator {
 /** Resolve the validator for the current configuration. */
 export function getBarcodeValidator(): BarcodeValidator {
   switch (appConfig.validationMode) {
-    case 'development':
-      // Development validation is only allowed while running on mock data.
-      if (appConfig.dataMode !== 'mock') {
-        throw new Error('Development barcode validation is only allowed in mock mode.');
-      }
-      return developmentBarcodeValidator;
     case 'server':
-      // Live mode: the backend decides (pilot / production); the client only does early sanity checks.
+      // The backend decides (pilot / production); the client only does early sanity checks.
       return serverBarcodeValidator;
     case 'production':
       return productionBarcodeValidator;

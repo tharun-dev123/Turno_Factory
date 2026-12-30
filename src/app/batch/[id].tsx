@@ -16,7 +16,6 @@ import { useCells } from '@/hooks/useCells';
 import { formatBatchName } from '@/models/batch';
 import type { CellRecord } from '@/models/cell';
 import { colors } from '@/theme';
-import { formatCount } from '@/utils/format';
 
 /** Cells in one batch (opened from All Batches). */
 export default function BatchScreen() {
@@ -42,9 +41,6 @@ export default function BatchScreen() {
               <View style={{ flexShrink: 1 }}>
                 <AppText variant="headlineMd" accessibilityRole="header" numberOfLines={1} style={{ fontSize: 19 }}>
                   {formatBatchName(batchId)}
-                </AppText>
-                <AppText variant="bodySm" color={colors.slate500}>
-                  {state === 'ready' ? `${formatCount(total)} ${total === 1 ? 'cell' : 'cells'}` : ' '}
                 </AppText>
               </View>
             </View>
@@ -73,7 +69,7 @@ export default function BatchScreen() {
 
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 }}>
               <AppText variant="overline" color={colors.slate600} style={{ fontSize: 12 }}>
-                Cells in this batch
+                Cells in this batch{state === 'ready' ? ` - ${total}` : ''}
               </AppText>
             </View>
           </View>

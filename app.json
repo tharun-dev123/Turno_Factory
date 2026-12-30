@@ -15,7 +15,7 @@
       "package": "com.turno.batteryscanner",
       "versionCode": 8,
       "adaptiveIcon": {
-        "backgroundColor": "#FD5000",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -49,6 +49,12 @@
           "microphonePermission": false,
           "recordAudioAndroid": false,
           "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "./plugins/withDevCaTrust",
+        {
+          "certificate": "./certs/cellos-dev-ca.crt"
         }
       ]
     ],

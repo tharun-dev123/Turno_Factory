@@ -1,25 +1,20 @@
 import Constants from 'expo-constants';
 
-import { resolveApiBaseUrl, resolveDataMode, type DataMode } from './runtimeConfig';
+import { resolveApiBaseUrl } from './runtimeConfig';
 
 /**
  * Centralized application configuration.
  * Screens and components must read station/line/version/labels from here and never hardcode them.
  *
- * Data source (read at build time):
- *   EXPO_PUBLIC_DATA_MODE = "mock" | "live"   (release builds must set it explicitly)
- *   EXPO_PUBLIC_API_URL   = backend base URL (required when live)
- * Both are public, non-secret values.
+ * Backend (read at build time):
+ *   EXPO_PUBLIC_API_URL = backend base URL (public, non-secret)
  */
 
-export type { DataMode };
+/** Which barcode validator the app uses: server (server decides) or production (strict, client-side). */
+export type ClientValidationMode = 'server' | 'production';
 
-/** Which barcode validator the app uses: development (mock only), server (live, server decides), production (strict, client-side). */
-export type ClientValidationMode = 'development' | 'server' | 'production';
-
-const dataMode: DataMode = resolveDataMode(process.env.EXPO_PUBLIC_DATA_MODE, __DEV__);
-const apiBaseUrl = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_URL, dataMode);
-const validationMode: ClientValidationMode = dataMode === 'mock' ? 'development' : 'server';
+// Development builds (Expo Go) may use http:// for a local CellOS on the same Wi-Fi; release builds need https://.
+const apiBaseUrl = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_URL, { allowHttp: __DEV__ });
 
 export const appConfig = {
   appName: 'Turno Factory',
@@ -28,19 +23,18 @@ export const appConfig = {
   version: Constants.expoConfig?.version ?? '1.0.0',
   buildNumber: Constants.expoConfig?.android?.versionCode ?? 1,
 
-  dataMode,
-  /** Which barcode validator is active. Development validation is only allowed in mock mode. */
-  validationMode: validationMode as ClientValidationMode,
-  environmentLabel: dataMode === 'mock' ? 'DEV' : 'LIVE',
+  /** Which barcode validator is active. */
+  validationMode: 'server' as ClientValidationMode,
+  environmentLabel: 'LIVE',
 
   /** Storage wording shown in status pills. */
   storage: {
-    name: dataMode === 'mock' ? 'Local Mock Data' : 'Database',
+    name: 'Database',
     statusOnline: 'Ready',
-    savedBadge: dataMode === 'mock' ? 'MOCK' : 'LIVE',
+    savedBadge: 'LIVE',
   },
 
-  /** Backend API (live mode). The URL is public; secrets never live in the app. */
+  /** Backend API. The URL is public; secrets never live in the app. */
   api: {
     baseUrl: apiBaseUrl,
     readTimeoutMs: 20_000,
@@ -64,11 +58,6 @@ export const appConfig = {
     description: 'Prismatic Cell Line',
   },
 
-  session: {
-    /** Mock session lifetime in hours */
-    lifetimeHours: 12,
-  },
-
   scanner: {
     /** Primary expected format (visually identified on the label; not yet confirmed by decoding) */
     barcodeTypes: ['qr'] as ('qr' | 'datamatrix')[],
@@ -88,7 +77,7 @@ export const appConfig = {
     /** Alignment hint under the frame. Text is config-driven until the real format is confirmed. */
     alignHint: 'ALIGN QR CODE',
     /** Hint chip text; reflects the active validation mode honestly */
-    formatHint: dataMode === 'mock' ? 'Dev mode: any QR payload accepted' : 'Server validation active',
+    formatHint: 'Server validation active',
   },
 
   list: {

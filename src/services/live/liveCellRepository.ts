@@ -1,16 +1,23 @@
 import type { CellRecord } from '@/models/cell';
 
 import type { CellRepository } from '../contracts';
-import { ForbiddenError } from '../errors';
-import { apiGet } from './apiClient';
+import { AuthError, ForbiddenError, isTransientError, NotFoundError, TimeoutError } from '../errors';
+import { newRequestId } from '../requestId';
+import { apiGet, appGet, appPost } from './apiClient';
+import { applyArrival, toArrivalBody, type ArrivalSaved } from './arrivalMapper';
 import { mapSupplierRow, type SupplierRow } from './supplierMapper';
 
 /**
- * Live, READ-ONLY cell source: `GET /api/suppliers` (the Incoming Cells of every make, with pallet and test values).
- * The backend has no write API for incoming cells yet, so create, update and delete are refused here.
+ * Live cell source.
  *
- * `list()` loads every make and every page (100 rows each). The last result is kept for a few minutes so that
- * opening a cell or looking up a scanned barcode does not reload everything; a lookup that misses reloads once.
+ * Reads: `GET /api/suppliers` (the Incoming Cells of every make, with pallet and test values). `list()` loads every
+ * make and every page (100 rows each). The last result is kept for a few minutes so that opening a cell or looking
+ * up a scanned barcode does not reload everything. A barcode lookup that misses asks the backend about that one
+ * serial (`GET /api/app/v1/arrival?serial=`): 404 means it is not in CellOS; otherwise the list reloads once.
+ *
+ * Writes: `update()` saves a cell's arrival values with `POST /api/app/v1/arrival` (see arrivalMapper). The backend
+ * has no API to create or delete incoming cells (they come from the owner's supplier file upload), so those are
+ * refused here.
  */
 
 const PAGE_SIZE = 100;
@@ -23,9 +30,9 @@ interface SuppliersResponse {
   makes?: unknown;
 }
 
-const READ_ONLY = 'Cell data is read-only for now: the backend does not accept changes from the app yet.';
+const NO_CREATE_DELETE = 'Cells are added and removed in CellOS (supplier file upload), not from the app.';
 const refuse = async (): Promise<never> => {
-  throw new ForbiddenError(READ_ONLY);
+  throw new ForbiddenError(NO_CREATE_DELETE);
 };
 
 let cached: { cells: CellRecord[]; at: number } | null = null;
@@ -81,6 +88,12 @@ async function known(): Promise<CellRecord[]> {
   return cached && Date.now() - cached.at < CACHE_MS ? cached.cells : load();
 }
 
+/** Put the saved copy of a cell into the loaded list, so screens show it without reloading everything. */
+function replaceCached(cell: CellRecord): void {
+  if (!cached) return;
+  cached = { ...cached, cells: cached.cells.map((c) => (c.id === cell.id ? cell : c)) };
+}
+
 export const liveCellRepository: CellRepository = {
   list: () => load(),
   async getById(id) {
@@ -90,9 +103,30 @@ export const liveCellRepository: CellRepository = {
   async findByBarcode(barcode) {
     const needle = barcode.trim().toUpperCase();
     const find = (cells: CellRecord[]) => cells.find((cell) => cell.batteryBarcode.toUpperCase() === needle) ?? null;
-    return find(await known()) ?? find(await load());
+    const hit = find(await known());
+    if (hit) return hit;
+    // Not in the loaded list: ask the backend about this one serial instead of reloading every cell (7+ pages).
+    // 404 = not in CellOS. Anything else (found, no cell no, already tested, no app token) means the cell may
+    // exist but was added after the list loaded, so reload the list once and look again.
+    try {
+      await appGet('/api/app/v1/arrival', { serial: needle });
+    } catch (error) {
+      if (error instanceof NotFoundError) return null;
+      if (error instanceof AuthError || error instanceof TimeoutError || isTransientError(error)) throw error;
+    }
+    return find(await load());
   },
   create: refuse,
-  update: refuse,
+  async update(id, input) {
+    const current = await liveCellRepository.getById(id);
+    if (!current) throw new NotFoundError();
+    // The backend has no record versions: `request_id` (one per save, the same on a retry) keeps a save from
+    // being applied twice, and it refuses a cell whose cell no or test state changed (409).
+    const body = toArrivalBody(current, input, input.requestId ?? newRequestId());
+    const saved = await appPost<ArrivalSaved>('/api/app/v1/arrival', body);
+    const updated = applyArrival(current, body, saved);
+    replaceCached(updated);
+    return updated;
+  },
   remove: refuse,
 };

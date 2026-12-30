@@ -46,3 +46,6 @@ example
 builds/
 *.apk
 *.aab
+
+# Local development CA certificate for debug builds (plugins/withDevCaTrust.js); each developer uses their own.
+/certs/

@@ -16,6 +16,11 @@ const TONES: Record<PillTone, { bg: string; border: string; fg: string; dot: str
   dark: { bg: colors.slate900, border: colors.slate700, fg: '#FFFFFF', dot: colors.turnoOrange },
 };
 
+/** The dot colour of a tone (for compact status markers outside a pill). */
+export function pillDotColor(tone: PillTone): string {
+  return TONES[tone].dot;
+}
+
 export interface PillProps {
   label: string;
   tone?: PillTone;

@@ -92,7 +92,7 @@ export function validateEditableFields(input: Partial<EditableCellFields>): Reco
     }
   }
 
-  // Both fields given together: the explanation is mandatory for Damaged and Rejected.
+  // Both fields given together: the explanation is mandatory for Rejected.
   if (status !== undefined && !errors.visualInspectionStatus && REMARKS_REQUIRED_STATUSES.includes(status)) {
     const text = typeof remarks === 'string' ? remarks.trim() : '';
     if (remarks !== undefined && text === '' && !errors.remarks) errors.remarks = `${FIELD_LABELS.remarks} are required when the status is ${status}.`;

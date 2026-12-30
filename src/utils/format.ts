@@ -9,6 +9,16 @@ export function formatCount(value: number): string {
   return value.toLocaleString('en-US');
 }
 
+/** The app stores cell weight in grams; the UI shows it in kilograms. `1980` -> `1.98` (null stays null). */
+export function gramsToKg(grams: number | null | undefined): number | null {
+  return grams === null || grams === undefined ? null : grams / 1000;
+}
+
+/** Kilograms typed in the UI -> grams for the app's record, rounded to the gram. `1.98` -> `1980`. */
+export function kgToGrams(kg: number): number {
+  return Math.round(kg * 1000);
+}
+
 /** Value with unit, or an em dash when missing. */
 export function formatMeasurement(value: number | null | undefined, unit: string, fractionDigits?: number): string {
   if (value === null || value === undefined) return '—';

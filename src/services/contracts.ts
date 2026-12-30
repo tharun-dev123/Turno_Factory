@@ -34,6 +34,8 @@ export interface AuthTokenResult {
   username: string;
   /** Missing on a backend that predates roles; the app then treats the account as a viewer. */
   role?: UserRole | string;
+  /** Bearer token for the backend's write API (live only). Missing when the account may not save changes. */
+  apiToken?: string;
 }
 
 export interface AuthBackend {
